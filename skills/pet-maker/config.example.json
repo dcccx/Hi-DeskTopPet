@@ -1,0 +1,13 @@
+{
+  "_comment": "可选配置：复制为同目录 config.json 生效，或用环境变量 PETMAKER_CONFIG 指向任意 JSON。不配置时所有脚本按内置默认值运行，行为与未配置时完全一致。",
+  "host": {
+    "portableRoots": [],
+    "appdataDirName": "com.desktoppet.app"
+  },
+  "defaults": {
+    "canvas": "640x360",
+    "fps": 8,
+    "license": "CC-BY-NC-SA-4.0",
+    "backgroundKey": "#00FF00"
+  }
+}

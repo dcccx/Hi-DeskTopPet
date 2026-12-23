@@ -1,0 +1,6 @@
+# 用户本机配置（从 config.example.json 复制后填写，不入库）
+/config.json
+
+# Python 缓存
+__pycache__/
+*.py[cod]

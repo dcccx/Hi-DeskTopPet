@@ -1,0 +1,10 @@
+# pet-maker 运行依赖（Python 3.10+）
+# 核心：素材处理与校验
+Pillow>=9.0
+numpy>=1.21
+
+# 可选：persona.yaml 语法校验（缺失时 validate_pet.py 会跳过 YAML 解析，不阻断）
+PyYAML>=6.0
+
+# 可选外部工具（不在 pip 安装）：
+#   ffmpeg / ffprobe —— 仅 video 形态需要，用于 VP9 alpha 解码实测与转码
