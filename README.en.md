@@ -132,7 +132,7 @@ DesktopPet/
 
 Contributions are welcome. Please read [CONTRIBUTING.md](./CONTRIBUTING.md) first.
 
-**About assets**: this repository ships **no** third-party character assets. If you contribute a skin, you must declare the asset's source and licence in your PR — see the "Asset licensing" section of CONTRIBUTING.md.
+**About assets**: the app ships an original MIT-licensed default pet, "小星团" (Little Star Mochi), drawn procedurally — see `src-tauri/resources/builtin-pet/` and the generator `src-tauri/tools/gen_builtin_pet.py`. It appears on first launch and can be replaced anytime in Settings → Skins. This repository ships **no** third-party character assets. If you contribute a skin, you must declare the asset's source and licence in your PR — see the "Asset licensing" section of CONTRIBUTING.md.
 
 ## Privacy
 

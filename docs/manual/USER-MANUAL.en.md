@@ -47,7 +47,7 @@ if it is missing, the installer guides you to install it.
 
 ### 1.2 First launch
 
-1. After launch, the pet appears at the bottom-right corner of the screen, and an icon appears in the system tray.
+1. After launch, the pet appears at the bottom-right corner of the screen, and an icon appears in the system tray. On first launch the app ships an original default pet, "小星团" (Little Star Mochi) — it breathes, blinks, and responds to clicks, so no asset import is needed. To switch skins, see section 2 (Settings → Skins).
 2. The app is **tray-resident**: closing a window such as Settings does not exit the application.
 3. **To exit, right-click the tray icon → Exit (退出)**, or right-click the pet → Exit, or press the default hotkey `Ctrl+Alt+Q`.
 4. Only one instance is allowed: launching again wakes the running instance instead of creating a second pet.

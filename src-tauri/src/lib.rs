@@ -383,6 +383,11 @@ pub fn run() {
             // 已导入皮肤的素材目录要重新加入 asset 白名单（scope 只在内存里）
             library::allow_all_asset_dirs(app.handle());
 
+            // 首次启动且皮肤库为空时，启用随包内置的原创默认宠物「小星团」
+            if let Err(err) = library::ensure_default_pet(app.handle()) {
+                log::warn!("启用内置默认宠物失败（不影响启动）：{err}");
+            }
+
             // 扩展贡献的通道包同步进通道池（扩展启停 / 卸载时也会再同步）
             if let Err(err) = dock::sync_all_extension_dock() {
                 log::warn!("启动时同步扩展通道失败：{err}");

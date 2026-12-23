@@ -1,0 +1,15 @@
+{
+  "fps": 12,
+  "groups": [
+    {
+      "name": "待机",
+      "dir": "idle",
+      "fps": 12
+    },
+    {
+      "name": "点击回应",
+      "dir": "click",
+      "fps": 12
+    }
+  ]
+}

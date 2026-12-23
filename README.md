@@ -159,7 +159,7 @@ DesktopPet/
 
 欢迎参与。开始前请读 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 
-**关于素材**：本仓库**不包含**第三方角色素材。贡献皮肤时必须在 PR 中声明素材来源与许可（参考 [CONTRIBUTING.md](./CONTRIBUTING.md) 的素材许可一节）。
+**关于素材**：应用自带一只原创 MIT 默认宠物「小星团」（由代码绘制，见 `src-tauri/resources/builtin-pet/` 与生成脚本 `src-tauri/tools/gen_builtin_pet.py`），首次启动即可见到，可在「设置 → 皮肤」随时替换；本仓库**不包含**任何第三方角色素材。贡献皮肤时必须在 PR 中声明素材来源与许可（参考 [CONTRIBUTING.md](./CONTRIBUTING.md) 的素材许可一节）。
 
 ## 隐私
 

@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::params;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::skins::{self, ActionSpec, SkinType};
 use crate::store;
@@ -776,9 +776,91 @@ pub fn remove<R: Runtime>(app: &AppHandle<R>, id: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// 定位随包内置的默认宠物素材目录
+///
+/// 兼容两种资源布局：打包后 `$RESOURCE/builtin-pet`，开发期 `src-tauri/resources/builtin-pet`
+/// （`tauri.conf.json` 的 `bundle.resources` 用数组形式保留相对路径，打包后也正是后者）。
+fn resolve_builtin_pet_dir(resource_dir: &Path) -> Option<PathBuf> {
+    [
+        resource_dir.join("resources").join("builtin-pet"),
+        resource_dir.join("builtin-pet"),
+    ]
+    .into_iter()
+    .find(|p| p.is_dir())
+}
+
+/// 首次启动引导：随包内置原创默认宠物「小星团」
+///
+/// 只在「从未引导过」且「皮肤库为空」时执行一次：
+///   - 把内置素材按普通皮肤导入流程复制进应用皮肤目录并登记，设为当前皮肤，
+///     使首次启动即可见到一只宠物（`PetWindow` 的 `doLoadSkin` 读取当前皮肤）
+///   - 写 `builtin_pet_seeded` 标记：用户之后删光皮肤也不会被反复装回；
+///     已有皮肤的老用户只落标记、不改动其选择
+///
+/// 资源缺失或导入失败只返回错误由启动流程告警，不阻断应用启动。
+pub fn ensure_default_pet<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+    const SEED_KEY: &str = "builtin_pet_seeded";
+    if store::kv_get(SEED_KEY)
+        .map_err(|e| format!("读取首次引导标记失败：{e}"))?
+        .is_some()
+    {
+        return Ok(());
+    }
+    if !list()?.is_empty() {
+        store::kv_set(SEED_KEY, "1").map_err(|e| format!("写入首次引导标记失败：{e}"))?;
+        return Ok(());
+    }
+
+    let resource_dir = app
+        .path()
+        .resource_dir()
+        .map_err(|e| format!("取应用资源目录失败：{e}"))?;
+    let src = resolve_builtin_pet_dir(&resource_dir)
+        .ok_or_else(|| format!("内置默认宠物资源不存在：{}", resource_dir.display()))?;
+
+    let mut record = import(app, &src, false)?;
+    record.name = "小星团".to_string();
+    write_record(&record)?;
+    allow_asset_dir(app, Path::new(&record.dir));
+    crate::commands::config::patch_and_emit(app, serde_json::json!({ "currentSkin": record.id }))?;
+    store::kv_set(SEED_KEY, "1").map_err(|e| format!("写入首次引导标记失败：{e}"))?;
+    log::info!(
+        "首次启动：已启用内置默认宠物「{}」({})",
+        record.name,
+        record.id
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{make_id, needs_action_rescan, strip_verbatim};
+    use super::{make_id, needs_action_rescan, resolve_builtin_pet_dir, strip_verbatim};
+
+    #[test]
+    fn resolve_builtin_pet_dir_accepts_both_layouts() {
+        let base = std::env::temp_dir().join(format!(
+            "dp-builtin-pet-layout-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos()
+        ));
+        let prod = base.join("prod");
+        let dev = base.join("dev");
+        std::fs::create_dir_all(prod.join("builtin-pet")).unwrap();
+        std::fs::create_dir_all(dev.join("resources").join("builtin-pet")).unwrap();
+        assert_eq!(
+            resolve_builtin_pet_dir(&prod),
+            Some(prod.join("builtin-pet"))
+        );
+        assert_eq!(
+            resolve_builtin_pet_dir(&dev),
+            Some(dev.join("resources").join("builtin-pet"))
+        );
+        assert_eq!(resolve_builtin_pet_dir(&base.join("none")), None);
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn verbatim_prefix_does_not_change_path() {
