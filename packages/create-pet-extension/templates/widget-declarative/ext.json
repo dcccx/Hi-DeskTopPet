@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.my-clock",
+  "name": "我的时钟",
+  "version": "1.0.0",
+  "license": { "spdx": "MIT" },
+  "icon": "icon.png",
+  "description": "声明式小工具示例：复用宿主内置时钟组件，通过 options 预设初始配置。",
+  "tags": ["widget", "example"],
+  "type": "widget",
+  "requires": { "desktoppet": ">=0.1.0 <2.0.0", "api": 1 },
+  "contributes": {
+    "widgets": [
+      {
+        "id": "clock",
+        "title": "时钟",
+        "kind": "builtin.clock",
+        "options": { "h24": true, "seconds": false },
+        "size": { "w": 240, "h": 110 }
+      }
+    ]
+  }
+}

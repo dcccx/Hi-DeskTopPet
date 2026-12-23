@@ -1,0 +1,144 @@
+.sw-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  color: var(--foreground);
+  font-size: calc(clamp(10px, min(4.6cqw, 8.8cqh), 15px) * var(--dp-font-scale, 1));
+  overflow: hidden;
+}
+
+.sw-cell {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+}
+
+.sw-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.sw-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.sw-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sw-text.ic-bold,
+.sw-text.is-bold {
+  font-weight: 600;
+}
+
+.sw-size-sm {
+  font-size: 0.85em;
+}
+.sw-size-lg {
+  font-size: 1.25em;
+}
+.sw-size-xl {
+  font-size: 1.7em;
+}
+
+.sw-tone-muted {
+  color: var(--muted-foreground);
+}
+.sw-tone-accent {
+  color: var(--primary);
+}
+.sw-tone-success {
+  color: var(--success, #16a34a);
+}
+.sw-tone-danger {
+  color: var(--destructive);
+}
+
+.sw-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.sw-bar-label {
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  font-size: 0.9em;
+}
+
+.sw-bar-track {
+  flex: 1 1 auto;
+  min-width: 20px;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
+  overflow: hidden;
+}
+
+.sw-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 220ms ease-out;
+}
+
+.sw-bar-text {
+  flex: 0 0 auto;
+  font-size: 0.88em;
+  color: var(--muted-foreground);
+}
+
+.sw-button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--secondary) 60%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  padding: 3px 9px;
+  cursor: pointer;
+  line-height: 1.3;
+}
+
+.sw-button:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--secondary) 90%, transparent);
+}
+
+.sw-button.is-primary {
+  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.sw-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.sw-spacer {
+  flex: 1 1 auto;
+  min-width: 4px;
+  min-height: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-bar-fill {
+    transition: none;
+  }
+}

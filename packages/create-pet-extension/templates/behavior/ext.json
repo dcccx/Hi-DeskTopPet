@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.my-behavior",
+  "name": "我的交互行为",
+  "version": "1.0.0",
+  "license": { "spdx": "MIT" },
+  "icon": "icon.png",
+  "description": "交互行为示例：单击宠物时在扩展调试日志里输出当前宠物状态。",
+  "tags": ["behavior", "example"],
+  "type": "behavior",
+  "requires": { "desktoppet": ">=0.1.0 <2.0.0", "api": 1 },
+  "contributes": {
+    "behaviors": [{ "id": "on-click", "on": "click", "entry": "behavior/click.js" }]
+  },
+  "runtime": { "permissions": ["pet:read"] }
+}

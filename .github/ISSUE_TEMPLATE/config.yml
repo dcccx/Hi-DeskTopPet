@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 文档
+    url: https://github.com/OWNER/Hi-DesktopPet/tree/main/docs
+    about: 先看看用户手册与扩展文档，可能已经有答案
+  - name: 扩展开发
+    url: https://github.com/OWNER/Hi-DesktopPet/blob/main/docs/04-EXTENSION-SYSTEM.md
+    about: 想做自己的皮肤或小工具？先读扩展规范
+  - name: 问题排查
+    url: https://github.com/OWNER/Hi-DesktopPet/blob/main/docs/14-USER-GUIDE.md
+    about: 常见问题与已知限制

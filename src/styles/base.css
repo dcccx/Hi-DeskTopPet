@@ -1,0 +1,218 @@
+/*
+ * 基础层
+ *
+ * 约束继承自 M0 的 R1 验证结论（docs/03-ROADMAP.md）：
+ *   - html / body / #root 必须保持 background: transparent，宠物窗口靠这个透出桌面。
+ *     任何「给 body 上底色」的做法都会在画布边缘露出白边。
+ *   - 因此「有底色的窗口」由各自的根容器（.window-solid / .window-surface）负责，
+ *     不能提到 body 上。
+ */
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    /* 透明窗口的命门，不要改 */
+    background: transparent;
+    overflow: hidden;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: calc(13px * var(--dp-font-scale, 1));
+    line-height: 1.6;
+    color: var(--color-foreground);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    user-select: none;
+    cursor: default;
+  }
+
+  /* 输入类控件恢复可选择 */
+  input,
+  textarea {
+    user-select: text;
+  }
+
+  ::selection {
+    background: var(--color-primary);
+    color: var(--color-primary-foreground);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* ==========================================================================
+   窗口外壳
+   ========================================================================== */
+
+@layer components {
+  /*
+   * 不透明窗口（设置、首次向导）：
+   * 铺满整个窗口，用 --background，不做圆角（窗口本身有系统边框）
+   */
+  .window-solid {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--color-background);
+    color: var(--color-foreground);
+  }
+
+  /*
+   * 浮动面板（dock / panel / chat / 弹窗）：
+   * 毛玻璃材质全部由主题包的 --surface-* 令牌决定，
+   * 换成 graphite 主题会自动变成不透明的硬边风格。
+   */
+  .window-surface {
+    overflow: hidden;
+    border-radius: var(--radius-xl);
+    border: 1px solid var(--color-surface-border);
+    background: var(--color-surface);
+    color: var(--color-surface-foreground);
+    box-shadow: var(--surface-shadow);
+    backdrop-filter: blur(var(--surface-blur)) saturate(var(--surface-saturate));
+  }
+
+  /* 宠物窗口：任何情况下都不允许出现底色 */
+  .window-transparent {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+  }
+
+  /* 数字列（时钟、用量、文件大小）用等宽，避免跳动 */
+  .numeric {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ==========================================================================
+   滚动条 —— WebView2 默认滚动条与毛玻璃面板不搭，做细并跟随主题
+   ========================================================================== */
+
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+    background-color: var(--color-border-strong);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-muted-foreground);
+  }
+}
+
+/* ==========================================================================
+   动效：Radix 的 data-state 动画
+   不引入额外动画插件，只定义两套最常用的（淡入淡出 / 弹出收缩）
+   ========================================================================== */
+
+@keyframes dp-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dp-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes dp-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--dp-pop-x, 0), var(--dp-pop-y, 0)) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(var(--dp-pop-x, 0), var(--dp-pop-y, 0)) scale(1);
+  }
+}
+
+@keyframes dp-pop-out {
+  from {
+    opacity: 1;
+    transform: translate(var(--dp-pop-x, 0), var(--dp-pop-y, 0)) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dp-pop-x, 0), var(--dp-pop-y, 0)) scale(0.97);
+  }
+}
+
+@layer components {
+  .anim-fade[data-state='open'] {
+    animation: dp-fade-in var(--duration-base) var(--ease-out-quart);
+  }
+
+  .anim-fade[data-state='closed'] {
+    animation: dp-fade-out var(--duration-fast) ease-in;
+  }
+
+  /*
+   * 弹层默认带着居中位移做 transform（left-1/2 top-1/2 -translate-x-1/2），
+   * 这里用变量承接，避免动画把定位覆盖掉。
+   */
+  .anim-pop[data-state='open'] {
+    animation: dp-pop-in var(--duration-base) var(--ease-out-quart);
+  }
+
+  .anim-pop[data-state='closed'] {
+    animation: dp-pop-out var(--duration-fast) ease-in;
+  }
+}
+
+/* ==========================================================================
+   无障碍：尊重系统「减少动态效果」
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

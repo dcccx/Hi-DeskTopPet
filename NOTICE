@@ -1,0 +1,136 @@
+Hi-DesktopPet
+Copyright (c) 2026 Youxia Xia (游小侠)
+
+本项目本体采用 MIT 许可，见 LICENSE 文件。
+
+================================================================================
+第三方依赖声明
+================================================================================
+
+本项目使用以下第三方依赖。它们各自保留原始版权与许可条款。
+
+--------------------------------------------------------------------------------
+Rust 依赖
+--------------------------------------------------------------------------------
+
+tauri 2                          MIT / Apache-2.0
+tauri-build 2                    MIT / Apache-2.0
+tauri-plugin-shell 2             MIT / Apache-2.0
+tauri-plugin-dialog 2            MIT / Apache-2.0
+tauri-plugin-opener 2            MIT / Apache-2.0
+tauri-plugin-autostart 2         MIT / Apache-2.0
+tauri-plugin-clipboard-manager 2 MIT / Apache-2.0
+tauri-plugin-single-instance 2   MIT / Apache-2.0
+tauri-plugin-global-shortcut 2   MIT / Apache-2.0
+tauri-utils 2                    MIT / Apache-2.0
+serde 1                          MIT OR Apache-2.0
+serde_json 1                     MIT OR Apache-2.0
+serde_yaml 0.9 (deprecated)      MIT OR Apache-2.0 （人格 persona.yaml 读写；依赖 unsafe-libyaml 0.2 MIT、ryu 1 Apache-2.0/BSL）
+rusqlite 0.32                    MIT
+  └─ 捆绑了 SQLite 本身（Public Domain）
+thiserror 2                      MIT OR Apache-2.0
+log 0.4                          MIT OR Apache-2.0
+tracing 0.1                      MIT
+tracing-subscriber 0.3           MIT
+flate2 1                         MIT OR Apache-2.0   （.petwidget 解压）
+crc32fast 1                      MIT OR Apache-2.0
+rustls 0.23                      Apache-2.0 OR ISC OR MIT （HTTPS / 流式通道）
+webpki-roots 1                   CDLA-Permissive-2.0 （内置根证书）
+png 0.18                         MIT OR Apache-2.0
+windows 0.62                     MIT OR Apache-2.0 （Win32 API 绑定：图标 / 系统信息 / DPAPI）
+  └─ API Key 使用 Windows 内置 DPAPI（CryptProtectData）加密，不引入额外第三方服务
+
+--------------------------------------------------------------------------------
+前端依赖
+--------------------------------------------------------------------------------
+
+react 18 / react-dom 18          MIT
+zustand 5                        MIT
+radix-ui 1                       MIT
+lucide-react 1                   ISC
+clsx 2                           MIT
+tailwind-merge 3                 MIT
+class-variance-authority 0.7     Apache-2.0
+tailwindcss 4 / @tailwindcss/vite 4  MIT
+@tauri-apps/api 2                MIT OR Apache-2.0
+@tauri-apps/cli 2                MIT OR Apache-2.0
+@tauri-apps/plugin-* 2           MIT OR Apache-2.0
+vite 6                           MIT
+typescript 5                     Apache-2.0
+@vitejs/plugin-react 4           MIT
+eslint 8                         MIT
+prettier 3                       MIT
+pixi.js 6                        MIT
+pixi-live2d-display 0.4          MIT
+three 0.171                      MIT
+@mariozechner/pi-ai 0.73.1       MIT          （A0 本地 LLM 统一 API，按需加载）
+  └─ 随包附带其 SDK 依赖（均为宽松许可）：openai 6.26 Apache-2.0、@anthropic-ai/sdk 0.91 MIT、
+     @mistralai/mistralai 2.7 Apache-2.0、@google/genai 1.52 Apache-2.0、@aws-sdk/* Apache-2.0、
+     typebox 1.4 MIT、zod 4.6 MIT 等；见 package-lock.json
+@mariozechner/pi-agent-core 0.73.1 MIT        （Agent 循环 / 事件流，按需加载）
+@opentelemetry/api 1.10.0        Apache-2.0  （仅为满足 @mistralai/mistralai 的可选 peer 解析；
+                                              本应用当前不放行 Mistral 厂商，不发起相关请求）
+
+--------------------------------------------------------------------------------
+随包分发的专有运行时
+--------------------------------------------------------------------------------
+
+Live2D Cubism Web SDK Core       Live2D Proprietary License
+  「免费，但商用需在 Live2D 官网注册并遵守其使用协议」
+  https://www.live2d.com/en/sdk/license/
+  · 文件 runtimes/live2d-cubism-core/live2dcubismcore.min.js（207155 字节）
+  · 文件头标注为 EULA 中的 "Redistributable Code"，可随本应用一起分发
+  · 本项目**未做任何修改**，不得将其作为独立库单独再分发
+  · 该文件不入源码仓库，由 scripts/fetch-cubism-core.mjs 从官方 CDN 获取
+
+--------------------------------------------------------------------------------
+已集成但运行时用户自备（有额外条款，商用前需核对）
+--------------------------------------------------------------------------------
+
+Spine Runtime (spine-core)       Spine Editor License
+  「需持有有效的 Spine 编辑器许可」
+  https://esotericsoftware.com/spine-editor-license/
+  · Spine 渲染已集成（3.8 / 4.0 / 4.3 适配），但运行时文件不入库、不随包分发，
+    由用户自行从官方渠道获取并导入（见 docs/12-RUNTIME-IMPORT-GUIDE.md）。
+  · 随包嵌入的 Spine 版本降级工具为 PolyForm Noncommercial，见下方专节。
+
+（pi-ai / pi-agent-core 已在 A0 正式引入，见上方「前端依赖」；Rust 侧传输、
+  DPAPI 凭据与日志为本项目自研，不引入第三方 Rust HTTP 库）
+
+--------------------------------------------------------------------------------
+素材
+--------------------------------------------------------------------------------
+
+本仓库不包含任何第三方角色素材。
+
+如需制作并分发自己的皮肤，请参考 docs/04-EXTENSION-SYSTEM.md 中的
+`.petpack` 包格式规范，并自行确保素材的再分发授权。
+
+商标声明：本项目文档与示例中可能提及的 DeepSeek 鲸鱼标志等商标归各自所有者
+（DeepSeek）所有；本仓库不分发任何第三方角色素材或商标素材。相关二创素材
+（CC BY-NC-SA 4.0）仅限非商业使用、须署名并以同协议共享。
+
+--------------------------------------------------------------------------------
+Spine 版本降级工具（嵌入可执行文件，仅限非商业用途）
+--------------------------------------------------------------------------------
+
+Spine Skeleton Data Converter v3.8（含 SpineAtlasDowngrade）
+  https://github.com/wang606/SpineSkeletonDataConverter
+  PolyForm Noncommercial License 1.0.0（https://polyformproject.org/licenses/noncommercial/1.0.0/）
+  · 文件 src-tauri/tools/spine-converter/SpineSkeletonDataConverter.exe、SpineAtlasDowngrade.exe、LICENSE
+  · 许可原文随附于 src-tauri/tools/spine-converter/LICENSE；运行时复制到
+    <数据目录>/tools/spine-converter/LICENSE
+  · 仅用于个人 / 非商业用途：导入 Spine 4.0–4.2 素材时降级到 3.8.99（需自行持有合法素材授权）
+  · **如需商业分发本应用，必须移除这两个二进制及其调用代码**（PolyForm Noncommercial 不允许商业使用）
+
+================================================================================
+运行时模型 API
+================================================================================
+
+本项目的 AI 功能由用户自行配置模型服务商与凭据，调用费用由用户承担。
+Hi-DesktopPet 不代理、不缓存、不转售任何模型服务。
+
+本应用当前在设置页放行的服务商：DeepSeek、OpenAI、Anthropic、Moonshot、MiniMax、
+Z.ai、OpenRouter、Groq、Cerebras、xAI、自定义 OpenAI 兼容端点，以及本机 Ollama。
+（pi-ai 原包虽打包了 Google / Azure / Bedrock / Mistral 等适配代码，但本应用暂不提供入口。）
+各自条款请参考对应服务商文档。

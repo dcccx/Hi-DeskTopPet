@@ -1,0 +1,381 @@
+/*
+ * 设计令牌（Design Tokens）
+ *
+ * 三层结构，换皮只改第 3 层：
+ *
+ *   1. 原始色阶（palette）—— 不直接被组件使用，只作为语义层的取值来源
+ *   2. 语义令牌（semantic）—— 组件只认这一层：--background / --primary / --surface …
+ *   3. 主题包（theme pack）—— 挂到 [data-theme="…"]，重新赋值语义令牌
+ *
+ * 因此新增一套皮肤 = 新增一个 [data-theme] 块，组件代码零改动。
+ * 主题包还可以改「形状语言」（--radius）、「材质」（--surface-blur / --surface-shadow），
+ * 换出来的不只是配色。
+ *
+ * 色彩空间用 oklch：明度感知均匀，做深浅主题时同一套色相不用重算。
+ */
+
+@custom-variant dark (&:where([data-scheme='dark'], [data-scheme='dark'] *));
+
+/* ==========================================================================
+   基础标度 —— 与主题无关的部分
+   ========================================================================== */
+
+:root {
+  /* 圆角基数，主题包可覆盖 */
+  --radius: 0.6875rem; /* 11px */
+
+  /* 动效 */
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 260ms;
+
+  /* 字体：优先 Windows 11 的可变字体，回落到系统中文字体 */
+  --font-sans:
+    'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', 'Cascadia Code', Consolas, 'SF Mono', monospace;
+
+  /* 界面字体缩放系数：由 core/fontScale.ts 按窗口角色写入，1 = 100% */
+  --dp-font-scale: 1;
+
+  /* 层级 */
+  --z-panel: 30;
+  --z-overlay: 50;
+  --z-toast: 60;
+}
+
+/* ==========================================================================
+   字体缩放 —— 所有字号统一乘 `--dp-font-scale`
+   ========================================================================== */
+
+/*
+ * 覆写 Tailwind 的字号令牌：`.text-xs / .text-sm / ...` 构建出来是
+ * `font-size: var(--text-xs)`，因此在这里改一次就全量生效；行高令牌是比例值，
+ * 会随字号一起变。
+ *
+ * 必须放在未分层的根级（不要在 @layer 里）：Tailwind 的主题变量在 @layer theme，
+ * 未分层规则优先级更高，才能稳定压过默认标度。
+ */
+:root {
+  --text-xs: calc(0.75rem * var(--dp-font-scale, 1));
+  --text-sm: calc(0.875rem * var(--dp-font-scale, 1));
+  --text-base: calc(1rem * var(--dp-font-scale, 1));
+  --text-lg: calc(1.125rem * var(--dp-font-scale, 1));
+}
+
+/*
+ * `text-[Npx]` 这类固定像素字号构建出来是 `.text-\[11px\]{font-size:11px}`，
+ * 不引用令牌；用同选择器的未分层规则统一改成乘系数。未分层样式优先于
+ * `@layer utilities`，只覆盖字号，不碰其它工具类。
+ */
+.text-\[10px\] {
+  font-size: calc(10px * var(--dp-font-scale, 1));
+}
+
+.text-\[11px\] {
+  font-size: calc(11px * var(--dp-font-scale, 1));
+}
+
+.text-\[12px\] {
+  font-size: calc(12px * var(--dp-font-scale, 1));
+}
+
+.text-\[13px\] {
+  font-size: calc(13px * var(--dp-font-scale, 1));
+}
+
+/* leading-4 / leading-5 是固定 rem 行高：字号放大后要同步放大，否则文字挤在一起 */
+.leading-4 {
+  line-height: calc(1rem * var(--dp-font-scale, 1));
+}
+
+.leading-5 {
+  line-height: calc(1.25rem * var(--dp-font-scale, 1));
+}
+
+/* ==========================================================================
+   主题包 1：midnight（默认，深色毛玻璃）
+   ========================================================================== */
+
+:root,
+[data-theme='midnight'] {
+  color-scheme: dark;
+
+  --background: oklch(0.185 0.011 265);
+  --foreground: oklch(0.955 0.004 265);
+
+  --card: oklch(0.225 0.013 265);
+  --card-foreground: oklch(0.955 0.004 265);
+
+  --popover: oklch(0.245 0.014 265);
+  --popover-foreground: oklch(0.96 0.004 265);
+
+  --primary: oklch(0.69 0.152 275);
+  --primary-foreground: oklch(0.16 0.02 275);
+
+  --secondary: oklch(0.285 0.014 265);
+  --secondary-foreground: oklch(0.93 0.005 265);
+
+  --muted: oklch(0.265 0.012 265);
+  --muted-foreground: oklch(0.68 0.012 265);
+
+  --accent: oklch(0.31 0.029 272);
+  --accent-foreground: oklch(0.97 0.004 265);
+
+  --destructive: oklch(0.62 0.19 22);
+  --destructive-foreground: oklch(0.98 0.01 22);
+
+  --success: oklch(0.72 0.15 152);
+  --warning: oklch(0.8 0.13 78);
+
+  --border: oklch(1 0 0 / 0.1);
+  --border-strong: oklch(1 0 0 / 0.18);
+  --input: oklch(1 0 0 / 0.14);
+  --ring: oklch(0.69 0.152 275 / 0.65);
+
+  /* 材质：浮动面板（dock / panel / chat / 弹窗） */
+  --surface: oklch(0.21 0.012 265 / 0.82);
+  --surface-foreground: oklch(0.96 0.004 265);
+  --surface-border: oklch(1 0 0 / 0.1);
+  --surface-blur: 24px;
+  --surface-saturate: 140%;
+  --surface-shadow: 0 12px 40px -8px oklch(0 0 0 / 0.55), 0 2px 8px oklch(0 0 0 / 0.3);
+  /*
+   * 小工具卡片专用投影
+   *
+   * 与 --surface-shadow 分开的原因：widget 窗口是**透明且贴着卡片**的，卡片四周
+   * 只留 8px（`.widget-frame` 的 padding）。40px 模糊的投影画出去 24px，会被窗口
+   * 边缘切成直角矩形 —— 看起来就是「卡片下面贴了一块方影」。
+   * 这个令牌的绘制范围必须 ≤ 8px：offset-y + blur/2 - spread ≤ 8。
+   * 换主题时改颜色可以，改范围要连 `.widget-frame` 的 padding 一起改。
+   */
+  --widget-shadow: 0 6px 14px -6px oklch(0 0 0 / 0.5), 0 1px 2px oklch(0 0 0 / 0.28);
+
+  /* 主题包元信息，供设置页展示 */
+  --theme-swatch-a: oklch(0.185 0.011 265);
+  --theme-swatch-b: oklch(0.69 0.152 275);
+}
+
+/* ==========================================================================
+   主题包 2：graphite（深色，扁平致密 —— 证明「材质/形状」也能换）
+   ========================================================================== */
+
+[data-theme='graphite'] {
+  color-scheme: dark;
+
+  --radius: 0.375rem;
+
+  --background: oklch(0.205 0 0);
+  --foreground: oklch(0.94 0 0);
+
+  --card: oklch(0.245 0 0);
+  --card-foreground: oklch(0.94 0 0);
+
+  --popover: oklch(0.265 0 0);
+  --popover-foreground: oklch(0.95 0 0);
+
+  --primary: oklch(0.83 0.01 265);
+  --primary-foreground: oklch(0.2 0 0);
+
+  --secondary: oklch(0.3 0 0);
+  --secondary-foreground: oklch(0.92 0 0);
+
+  --muted: oklch(0.275 0 0);
+  --muted-foreground: oklch(0.66 0 0);
+
+  --accent: oklch(0.33 0 0);
+  --accent-foreground: oklch(0.96 0 0);
+
+  --destructive: oklch(0.6 0.19 24);
+  --destructive-foreground: oklch(0.98 0 0);
+
+  --success: oklch(0.72 0.15 152);
+  --warning: oklch(0.8 0.13 78);
+
+  --border: oklch(1 0 0 / 0.12);
+  --border-strong: oklch(1 0 0 / 0.2);
+  --input: oklch(1 0 0 / 0.16);
+  --ring: oklch(0.83 0.01 265 / 0.7);
+
+  /* 无模糊、实色、硬阴影 —— 与 midnight 的观感完全不同 */
+  --surface: oklch(0.245 0 0);
+  --surface-foreground: oklch(0.94 0 0);
+  --surface-border: oklch(1 0 0 / 0.12);
+  --surface-blur: 0px;
+  --surface-saturate: 100%;
+  --surface-shadow: 0 1px 2px oklch(0 0 0 / 0.5);
+  --widget-shadow: 0 2px 6px -3px oklch(0 0 0 / 0.45);
+
+  --theme-swatch-a: oklch(0.205 0 0);
+  --theme-swatch-b: oklch(0.83 0.01 265);
+}
+
+/* ==========================================================================
+   主题包 3：paper（浅色，跟随系统亮色偏好）
+   ========================================================================== */
+
+[data-theme='paper'] {
+  color-scheme: light;
+
+  --background: oklch(0.98 0.002 265);
+  --foreground: oklch(0.22 0.012 265);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.012 265);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0.012 265);
+
+  --primary: oklch(0.55 0.17 273);
+  --primary-foreground: oklch(0.99 0.005 273);
+
+  --secondary: oklch(0.955 0.004 265);
+  --secondary-foreground: oklch(0.3 0.012 265);
+
+  --muted: oklch(0.955 0.004 265);
+  --muted-foreground: oklch(0.52 0.012 265);
+
+  --accent: oklch(0.94 0.02 273);
+  --accent-foreground: oklch(0.3 0.04 273);
+
+  --destructive: oklch(0.58 0.2 25);
+  --destructive-foreground: oklch(0.99 0.005 25);
+
+  --success: oklch(0.58 0.14 152);
+  --warning: oklch(0.68 0.14 74);
+
+  --border: oklch(0 0 0 / 0.1);
+  --border-strong: oklch(0 0 0 / 0.18);
+  --input: oklch(0 0 0 / 0.14);
+  --ring: oklch(0.55 0.17 273 / 0.45);
+
+  --surface: oklch(1 0 0 / 0.86);
+  --surface-foreground: oklch(0.22 0.012 265);
+  --surface-border: oklch(0 0 0 / 0.08);
+  --surface-blur: 24px;
+  --surface-saturate: 135%;
+  --surface-shadow: 0 12px 36px -10px oklch(0.2 0.02 265 / 0.28), 0 2px 6px oklch(0 0 0 / 0.06);
+  --widget-shadow: 0 6px 14px -6px oklch(0.2 0.02 265 / 0.22), 0 1px 2px oklch(0 0 0 / 0.06);
+
+  --theme-swatch-a: oklch(0.98 0.002 265);
+  --theme-swatch-b: oklch(0.55 0.17 273);
+}
+
+/* ==========================================================================
+   主题包 4：sakura（浅色，暖粉，圆角更大 —— 示例「第三方皮肤」形态）
+   ========================================================================== */
+
+[data-theme='sakura'] {
+  color-scheme: light;
+
+  --radius: 0.9rem;
+
+  --background: oklch(0.985 0.008 350);
+  --foreground: oklch(0.26 0.03 350);
+
+  --card: oklch(1 0.004 350);
+  --card-foreground: oklch(0.26 0.03 350);
+
+  --popover: oklch(1 0.004 350);
+  --popover-foreground: oklch(0.26 0.03 350);
+
+  --primary: oklch(0.65 0.16 358);
+  --primary-foreground: oklch(0.99 0.005 358);
+
+  --secondary: oklch(0.965 0.012 350);
+  --secondary-foreground: oklch(0.34 0.03 350);
+
+  --muted: oklch(0.965 0.012 350);
+  --muted-foreground: oklch(0.56 0.03 350);
+
+  --accent: oklch(0.945 0.032 345);
+  --accent-foreground: oklch(0.34 0.06 350);
+
+  --destructive: oklch(0.6 0.2 25);
+  --destructive-foreground: oklch(0.99 0.005 25);
+
+  --success: oklch(0.6 0.14 152);
+  --warning: oklch(0.7 0.14 74);
+
+  --border: oklch(0.4 0.04 350 / 0.14);
+  --border-strong: oklch(0.4 0.04 350 / 0.24);
+  --input: oklch(0.4 0.04 350 / 0.18);
+  --ring: oklch(0.65 0.16 358 / 0.4);
+
+  --surface: oklch(1 0.004 350 / 0.88);
+  --surface-foreground: oklch(0.26 0.03 350);
+  --surface-border: oklch(0.4 0.04 350 / 0.12);
+  --surface-blur: 28px;
+  --surface-saturate: 150%;
+  --surface-shadow: 0 14px 40px -12px oklch(0.4 0.08 350 / 0.3), 0 2px 8px oklch(0 0 0 / 0.05);
+  --widget-shadow: 0 6px 14px -6px oklch(0.4 0.08 350 / 0.26), 0 1px 2px oklch(0 0 0 / 0.05);
+
+  --theme-swatch-a: oklch(0.985 0.008 350);
+  --theme-swatch-b: oklch(0.65 0.16 358);
+}
+
+/* ==========================================================================
+   Tailwind 主题映射
+   inline 表示「值来自上面的变量」，主题切换时 Tailwind 工具类同步生效
+   ========================================================================== */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-surface: var(--surface);
+  --color-surface-foreground: var(--surface-foreground);
+  --color-surface-border: var(--surface-border);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 10px);
+
+  /*
+   * 毛玻璃浮层的公共材质
+   *
+   * 坞 / 面板 / 聊天窗都是「盖在桌面上的半透明件」，三者必须用同一套底色、
+   * 描边与投影，否则并排看会像三个不同软件。
+   *
+   * 为什么用 color-mix 而不是写死 rgba：这里的取值必须跟着主题包走（浅色主题下
+   * 半透明黑会直接变成脏灰色），派生一次就自动适配所有主题与深浅色。
+   */
+  --bg-glass: color-mix(in oklab, var(--surface) 86%, transparent);
+  --border-inverse: color-mix(in oklab, var(--foreground) 16%, transparent);
+  --shadow-panel: 0 16px 40px -12px color-mix(in oklab, var(--foreground) 38%, transparent);
+}

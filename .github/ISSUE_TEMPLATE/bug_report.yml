@@ -1,0 +1,74 @@
+name: Bug 报告
+description: 报告一个 Hi-DesktopPet 的问题
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。请先搜索现有 Issue，避免重复。
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 描述你期望的行为，以及实际发生的行为
+      placeholder: |
+        期望：点击宠物后应该播放 smile 动作
+        实际：角色没有任何反应，切换到 Live2D 皮肤也一样
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 一步步描述如何触发
+      placeholder: |
+        1. 右键角色 → 换肤 → 选择 Live2D 鲸鱼娘
+        2. 单击角色
+        3. 观察无反应
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Hi-DesktopPet 版本
+      placeholder: v1.0.0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: 操作系统
+      options:
+        - Windows 11
+        - Windows 10
+        - 其他
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scale
+    attributes:
+      label: 显示缩放
+      description: 系统显示缩放比例 —— 透明窗口白边问题与此相关
+      options:
+        - 100%
+        - 125%
+        - 150%
+        - 175%
+        - 200%
+        - 不确定
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志输出
+      description: |
+        复现后运行 `DESKTOPPET_LOG=debug` 启动应用，再把控制台输出贴在这里。
+        没有日志也可以留空。
+      render: text

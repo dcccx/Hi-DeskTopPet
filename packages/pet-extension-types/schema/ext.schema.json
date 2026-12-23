@@ -1,0 +1,415 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://desktoppet.local/schema/ext.schema.json",
+  "title": "Hi-DesktopPet 扩展清单（ext.json / .petpack）",
+  "description": "扩展包根目录的 ext.json 必须符合本 schema；校验口径与 src-tauri/src/extensions.rs 的 validate_manifest 一致。schemaVersion 当前为 1。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "version",
+    "type",
+    "requires"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "清单格式版本，当前只支持 1"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9._-]*\\.[a-z0-9._-]+$",
+      "description": "全局唯一 id，反域名写法（至少两段，小写字母 / 数字 / . _ -）"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.+-]+)?(\\+[0-9A-Za-z.+-]+)?$",
+      "description": "SemVer，形如 1.2.0"
+    },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://"
+        }
+      }
+    },
+    "license": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "spdx"
+      ],
+      "properties": {
+        "spdx": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        }
+      }
+    },
+    "icon": {
+      "$ref": "#/$defs/relPath",
+      "description": "图标（PNG / JPEG / WebP，≤ 1 MB）"
+    },
+    "preview": {
+      "$ref": "#/$defs/relPath",
+      "description": "预览图"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 2000
+    },
+    "tags": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 24
+      }
+    },
+    "type": {
+      "enum": [
+        "skin",
+        "dockPack",
+        "widget",
+        "behavior",
+        "aiPack",
+        "bundle"
+      ]
+    },
+    "requires": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "desktoppet",
+        "api"
+      ],
+      "properties": {
+        "desktoppet": {
+          "type": "string",
+          "description": "宿主版本范围，如 >=0.1.0 <2.0.0（支持 >= > <= < = ^ ~ 与 *，空格 / 逗号分隔）"
+        },
+        "api": {
+          "const": 1,
+          "description": "扩展 API 版本，当前只支持 1"
+        }
+      }
+    },
+    "contributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "skin": {
+          "type": "object",
+          "required": [
+            "renderer",
+            "entry"
+          ],
+          "properties": {
+            "renderer": {
+              "enum": [
+                "live2d",
+                "spine",
+                "model3d",
+                "video",
+                "frames",
+                "static"
+              ]
+            },
+            "entry": {
+              "$ref": "#/$defs/relPath"
+            },
+            "thumbnail": {
+              "$ref": "#/$defs/relPath"
+            },
+            "render": {
+              "type": "object"
+            },
+            "animation": {
+              "type": "object"
+            },
+            "expressions": {
+              "type": "object"
+            },
+            "lines": {
+              "type": "object"
+            }
+          }
+        },
+        "dock": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "groups"
+          ],
+          "properties": {
+            "groups": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 20,
+              "items": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "items": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "type"
+                      ],
+                      "properties": {
+                        "type": {
+                          "enum": [
+                            "app",
+                            "url",
+                            "file",
+                            "action"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        },
+                        "target": {
+                          "type": "string"
+                        },
+                        "action": {
+                          "type": "string"
+                        },
+                        "icon": {
+                          "$ref": "#/$defs/relPath"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "widgets": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title",
+              "kind"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 40
+              },
+              "kind": {
+                "type": "string",
+                "pattern": "^(script|builtin\\.[A-Za-z0-9][A-Za-z0-9_-]*)$",
+                "description": "声明式种类 builtin.<种类>（宿主当前支持 clock / sys / disk / weather / todo / pomodoro），或 script 脚本型小工具（须同时提供 entry）"
+              },
+              "options": {
+                "type": "object"
+              },
+              "size": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "w",
+                  "h"
+                ],
+                "properties": {
+                  "w": {
+                    "type": "number",
+                    "minimum": 40,
+                    "maximum": 2000
+                  },
+                  "h": {
+                    "type": "number",
+                    "minimum": 40,
+                    "maximum": 2000
+                  }
+                }
+              },
+              "entry": {
+                "$ref": "#/$defs/relPath",
+                "description": "脚本型小工具入口 .js 文件（仅 kind=script 时填写；入口在沙箱 Worker 中执行）"
+              },
+              "contract": {
+                "description": "可选：小工具能力契约（Widget Contract v1，见 docs/13 §13）。可以是内联 JSON 对象，或包内 .json 文件路径。脚本型小工具声明 aiExposed=true 后 AI 才可读写；第三方默认不导出。",
+                "oneOf": [
+                  {
+                    "type": "object"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^[^\\\\/].*\\\\.json$"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "behaviors": {
+          "type": "array",
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "on",
+              "entry"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+              },
+              "on": {
+                "enum": [
+                  "click",
+                  "dblclick",
+                  "idle",
+                  "hover"
+                ],
+                "description": "触发事件：click / dblclick / hover / idle（对应 Worker 事件 pet:click / pet:dblclick / pet:hover / pet:idle）"
+              },
+              "entry": {
+                "$ref": "#/$defs/relPath"
+              }
+            }
+          }
+        },
+        "ai": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "persona": {
+              "$ref": "#/$defs/relPath"
+            },
+            "tools": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "$ref": "#/$defs/relPath"
+              }
+            },
+            "skills": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "$ref": "#/$defs/relPath"
+              }
+            },
+            "model": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "entry": {
+          "$ref": "#/$defs/relPath",
+          "description": "运行时入口脚本（.js）；脚本型小工具的 contributes.widgets[].entry 不必写在这里，纯 behaviors 扩展也不用写"
+        },
+        "permissions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/permission"
+          }
+        },
+        "network": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allowedHosts": {
+              "type": "array",
+              "maxItems": 50,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^(\\*\\.)?[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*$",
+                "description": "精确 host 或最前面的通配符 *.example.com；不带协议 / 端口 / 路径"
+              }
+            }
+          }
+        },
+        "commands": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,31}:[a-z0-9][a-z0-9_-]{0,39}$"
+          },
+          "description": "扩展间命令名（a:b，小写字母数字与 _-，如 weather:get），须与 bridge.handle 注册的一致"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "relPath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*\\.\\.)(?!.*//)[^:<>\"|?*\\x00-\\x1f]+$",
+      "description": "相对 ext.json 所在目录的路径；禁止 ..、绝对路径、盘符、反斜杠、Windows 保留名"
+    },
+    "permission": {
+      "enum": [
+        "pet:read",
+        "pet:act",
+        "widget:read-config",
+        "widget:write-config",
+        "http:fetch",
+        "fs:read:appdata",
+        "fs:write:appdata",
+        "shell:exec",
+        "notify",
+        "clipboard:read",
+        "clipboard:write"
+      ]
+    }
+  }
+}

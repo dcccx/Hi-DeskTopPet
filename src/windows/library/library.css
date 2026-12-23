@@ -1,0 +1,641 @@
+/*
+ * 小工具库窗口
+ *
+ * 材质与 widget 卡片同一套语义令牌（--surface / --surface-border / --surface-shadow），
+ * 两个窗口并排时像同一个应用的产物。
+ *
+ * 布局是「固定头尾 + 只滚中间」：窗口可缩放，头部与导入入口必须一直可见，
+ * 否则用户拉到 640 高就找不到导入了。所以 .lib 是 flex column，
+ * .lib-content 才吃 overflow。
+ */
+.lib {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-xl);
+  /*
+   * 底色比 widget 卡片更实（96% 而不是 --surface 的 82%）：
+   * 这个窗口压在别人的文档 / IDE 上，`backdrop-filter` 在透明 Tauri 窗口里只能糊住
+   * webview 自己的内容，糊不了桌面 —— 0.82 的透明度会让背后的正文透上来，
+   * 卡片描述几乎读不了。毛玻璃的观感靠圆角 + 投影保留，不靠透明度。
+   */
+  background: var(--card);
+  border: 0.5px solid var(--surface-border);
+  backdrop-filter: blur(var(--surface-blur)) saturate(var(--surface-saturate));
+  box-shadow: var(--surface-shadow);
+  color: var(--surface-foreground);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  overflow: hidden;
+  transition: opacity 140ms ease-out;
+}
+
+/*
+ * 拖拽中：整窗降到 0.45
+ *
+ * 不隐藏窗口 —— 用户要看得见「东西是从这儿搬出去的」，也方便把卡片拖回来自动取消。
+ */
+.lib.is-dragging {
+  opacity: 0.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lib {
+    transition: none;
+  }
+}
+
+/* ── 头部 ─────────────────────────────────────────────────────────────── */
+.lib-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 10px 0 16px;
+  box-sizing: border-box;
+  border-bottom: 0.5px solid var(--surface-border);
+}
+
+.lib-head-title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.lib-search {
+  flex: 1;
+  min-width: 0;
+  max-width: 240px;
+  margin-left: auto;
+  height: 28px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 0.5px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--foreground) 8%, transparent);
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.lib-search::placeholder {
+  color: var(--muted-foreground);
+}
+
+.lib-search:focus-visible {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 35%, transparent);
+}
+
+.lib-close {
+  flex: none;
+  margin-left: auto;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* 搜索框自己带 margin-left:auto，两者同时存在时只有最后一个生效 —— 这里补回来 */
+.lib-search + .lib-close {
+  margin-left: 0;
+}
+
+.lib-close:hover {
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
+  color: var(--surface-foreground);
+}
+
+/* ── 主体：左分类 + 右网格 ────────────────────────────────────────────── */
+.lib-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.lib-side {
+  flex: none;
+  width: 168px;
+  padding: 10px 8px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 0.5px solid var(--surface-border);
+  overflow-y: auto;
+}
+
+.lib-cat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lib-cat:hover {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+  color: var(--surface-foreground);
+}
+
+.lib-cat.is-active {
+  background: color-mix(in oklab, var(--primary) 18%, transparent);
+  color: var(--surface-foreground);
+  font-weight: 600;
+}
+
+.lib-cat-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.lib-content {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px 18px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+/* ── 卡片网格 ─────────────────────────────────────────────────────────── */
+/* 三列：720 宽的窗口减去分类栏与内边距还有 520，两列时每张卡片 254 宽、
+   缩略图 159 高，3 个内置小工具就要滚一屏才看得全。三列一屏齐活。 */
+.lib-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  gap: 12px;
+}
+
+.lib-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: 0.5px solid var(--surface-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--foreground) 4%, transparent);
+  overflow: hidden;
+  transition: border-color 120ms ease;
+}
+
+.lib-card:hover {
+  border-color: color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+
+/* 已添加的卡片不整体变灰：桌面用的是它，不是「不可用」。
+   只让缩略图淡一点，主按钮自带已添加态。 */
+.lib-card.is-added .lib-thumb {
+  opacity: 0.78;
+}
+
+.lib-thumb {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: linear-gradient(
+    150deg,
+    color-mix(in oklab, var(--primary) 12%, var(--card)),
+    color-mix(in oklab, var(--card) 88%, transparent)
+  );
+  border-bottom: 0.5px solid var(--surface-border);
+}
+
+/* 时钟：一张大数字，和真实窗口的观感对齐。
+   字号按 146 宽的卡片定，三列时再大就会顶到缩略图边缘。 */
+.lib-thumb-clock span {
+  font-size: 21px;
+  font-weight: 300;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--surface-foreground);
+  opacity: 0.9;
+}
+
+/* 系统状态：三条进度条 */
+.lib-thumb-sys {
+  flex-direction: column;
+  gap: 7px;
+  padding: 0 22px;
+  box-sizing: border-box;
+}
+
+.lib-thumb-bar {
+  display: block;
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+  overflow: hidden;
+}
+
+.lib-thumb-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--primary);
+}
+
+/* 坞：一列图标（真实坞是竖的） */
+.lib-thumb-dock {
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lib-thumb-icon {
+  width: 15px;
+  height: 15px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--foreground) 26%, transparent);
+}
+
+.lib-thumb-generic span {
+  font-size: 22px;
+  color: var(--muted-foreground);
+}
+
+.lib-card-body {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lib-card-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lib-card-title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lib-badge {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.lib-badge-builtin {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--muted-foreground);
+}
+
+.lib-badge-extension {
+  background: color-mix(in oklab, var(--primary) 24%, transparent);
+  color: var(--surface-foreground);
+}
+
+.lib-card-desc {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  line-height: 1.45;
+  /* 固定两行：三张卡片高度一致，网格才不会锯齿 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.lib-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px 8px 10px;
+}
+
+.lib-card-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: 10.5px;
+}
+
+/*
+ * 锁定 / 穿透两个开关
+ *
+ * 浮在缩略图右上角：底部那一行被「− ＋ 已添加 1/9」占满，实测再塞两个按钮
+ * 会被 `overflow: hidden` 裁掉一个（只剩「锁」）。缩略图右上角本来空着，
+ * 背景是渐变，按钮自带毛玻璃底才看得清。
+ */
+.lib-card-flags {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+}
+
+.lib-flag {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0.5px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--card) 72%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lib-flag:hover:not(:disabled) {
+  color: var(--surface-foreground);
+  background: color-mix(in oklab, var(--card) 92%, transparent);
+}
+
+.lib-flag.is-on {
+  border-color: color-mix(in oklab, var(--primary) 55%, transparent);
+  background: color-mix(in oklab, var(--primary) 22%, var(--card));
+  color: var(--primary);
+}
+
+/* 同类多实例里只有一部分开了：边框亮、底色不亮，表示「有，但不是全部」 */
+.lib-flag.is-part {
+  border-color: color-mix(in oklab, var(--primary) 45%, transparent);
+  color: var(--primary);
+}
+
+.lib-flag:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.lib-flag:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.lib-card-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lib-card-add {
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lib-card-add:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.lib-card-add:disabled {
+  cursor: default;
+}
+
+.lib-card-add.is-added {
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
+  color: var(--muted-foreground);
+  font-weight: 500;
+}
+
+/* 已添加但还能再加时，这个按钮仍是可点的「定位」动作 */
+.lib-card-add.is-added:not(:disabled):hover {
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
+  color: var(--surface-foreground);
+}
+
+.lib-card-more {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0.5px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lib-card-more:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--surface-foreground);
+}
+
+.lib-card-more:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ── 空态 / 提示 ──────────────────────────────────────────────────────── */
+.lib-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  min-height: 180px;
+  padding: 0 24px;
+  text-align: center;
+}
+
+.lib-empty-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lib-empty-text {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.lib-note {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.lib-error {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--destructive) 16%, transparent);
+  color: var(--surface-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* ── 底部导入入口 ─────────────────────────────────────────────────────── */
+.lib-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  border-top: 0.5px solid var(--surface-border);
+}
+
+.lib-import {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  border: 0.5px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--surface-foreground);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.lib-import:hover {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+/* 一个都没有时把导入入口点亮：此时它才是用户唯一能做的事 */
+.lib-import.is-highlight {
+  border-color: transparent;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
+
+.lib-foot-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+}
+
+/* 「撤销移除」：只在刚删掉一个实例的 5 秒内出现，所以可以比其它按钮更显眼 */
+.lib-undo {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  border: 0.5px solid var(--primary);
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  color: var(--primary);
+  font-size: 11.5px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.lib-undo:hover {
+  background: color-mix(in oklab, var(--primary) 24%, transparent);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 扩展包：真实缩略图 + 卸载                                                   */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * 扩展的缩略图来自包里的 thumbnail.png（后端已校验必须是 256×160）。
+ * `object-fit: cover` 而不是 `contain`：格子是 16:10，包也是 16:10，正常情况
+ * 两者一致；万一将来放宽尺寸，宁可裁边也不要在卡片里留一条空白。
+ */
+.lib-thumb-image {
+  padding: 0;
+  overflow: hidden;
+}
+
+.lib-thumb-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.lib-card-uninstall {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+}
+
+.lib-card-uninstall:hover {
+  color: var(--foreground);
+}
+
+/* 第二下才真删：变红且不再下划线，让「再点一次」这件事看起来不可逆 */
+.lib-card-uninstall.is-armed {
+  padding: 0 4px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--color-destructive) 16%, transparent);
+  color: var(--color-destructive);
+  text-decoration: none;
+}
+
+.lib-card-uninstall:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

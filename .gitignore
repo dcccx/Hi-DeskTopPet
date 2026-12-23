@@ -1,0 +1,71 @@
+# 依赖
+node_modules/
+.pnp
+.pnp.js
+
+# 构建产物
+dist/
+dist-ssr/
+*.local
+src-tauri/target/
+src-tauri/gen/
+
+# 日志
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# 编辑器
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# 系统
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# 环境与密钥
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Hi-DesktopPet 运行时产物
+# 本地皮肤与扩展（用户数据，不入仓库；只忽略仓库根目录，避免误伤 src/core/extensions/）
+/skins/
+/extensions/
+/data/
+*.petpack
+
+# 但保留示例素材目录结构
+!examples/
+!examples/**
+
+# 探针验证素材（Spine 运行时 / 测试皮肤，本地自备，不入库也不进安装包）
+public/probe/
+
+# 本地调试截图 / 临时输出
+.tmp/
+*.shot.png
+
+# 第三方专有运行时（不属 MIT 源码范围，自行从官方渠道获取）
+runtimes/live2d-cubism-core/
+
+# 本地调试产物（截图、探针输出）
+tmp/
+
+# 内部 AI 工作记忆（含个人路径与开发过程，不入公开仓库；磁盘文件保留）
+.workbuddy/

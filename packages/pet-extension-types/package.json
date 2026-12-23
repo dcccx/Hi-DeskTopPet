@@ -1,0 +1,32 @@
+{
+  "name": "pet-extension-types",
+  "version": "1.0.0",
+  "description": "TypeScript definitions and JSON Schema for Hi-DesktopPet extensions (ext.json / .petpack, sandbox Worker bridge, script widget view tree).",
+  "license": "MIT",
+  "author": "Youxia Xia",
+  "type": "module",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    },
+    "./global": {
+      "types": "./global.d.ts"
+    },
+    "./schema/ext.schema.json": "./schema/ext.schema.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.d.ts",
+    "global.d.ts",
+    "schema/ext.schema.json",
+    "README.md"
+  ],
+  "keywords": [
+    "hi-desktop-pet",
+    "petpack",
+    "extension",
+    "schema",
+    "types"
+  ]
+}

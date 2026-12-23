@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "com.example.my-widget",
+  "name": "我的脚本小工具",
+  "version": "1.0.0",
+  "license": { "spdx": "MIT" },
+  "icon": "icon.png",
+  "description": "脚本型小工具示例：点击按钮计数，演示 bridge.render 受限视图树。",
+  "tags": ["widget", "example"],
+  "type": "widget",
+  "requires": { "desktoppet": ">=0.1.0 <2.0.0", "api": 1 },
+  "contributes": {
+    "widgets": [
+      {
+        "id": "counter",
+        "title": "计数器",
+        "kind": "script",
+        "entry": "widget/index.js",
+        "size": { "w": 240, "h": 120 }
+      }
+    ]
+  },
+  "runtime": { "permissions": [] }
+}

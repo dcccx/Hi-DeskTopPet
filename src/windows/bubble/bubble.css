@@ -1,0 +1,112 @@
+/*
+ * 气泡台词窗口
+ *
+ * 窗口固定 300×152，卡片贴住「尾巴所在的那一边」：
+ *   - 气泡在宠物上方（placement=above）→ 卡片贴底，尾巴朝下戳向头顶
+ *   - 气泡在宠物下方（placement=below）→ 卡片贴顶，尾巴朝上
+ *
+ * 尾巴位置由后端按宠物窗口算好，前端只负责摆卡片。
+ */
+
+.bubble-window {
+  position: relative;
+  display: flex;
+  /* 卡片不居中：水平位置由 JS 写入 margin-left，让尾巴尖能压准宠物头顶。
+     文案短时卡片比窗口窄很多，居中摆放的尾巴必然偏离。 */
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  background: transparent;
+  /* 纯展示窗口，任何选中/拖拽行为都是误触 */
+  user-select: none;
+  cursor: default;
+}
+
+/*
+ * 尾巴是卡片的 ::after，会伸到卡片外 5px。
+ * 容器留出这段内边距，否则尾巴会被窗口底边裁掉。
+ */
+.bubble-window[data-placement='above'] {
+  align-items: flex-end;
+  padding-bottom: 12px;
+}
+
+.bubble-window[data-placement='below'] {
+  align-items: flex-start;
+  padding-top: 12px;
+}
+
+.bubble-card {
+  position: relative;
+  max-width: 280px;
+  padding: 9px 13px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--color-surface-border);
+  background: var(--color-surface);
+  backdrop-filter: blur(var(--surface-blur)) saturate(var(--surface-saturate));
+  box-shadow: var(--surface-shadow);
+  color: var(--color-surface-foreground);
+  font-size: 12.5px;
+  line-height: 1.55;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+  animation: bubble-in 180ms cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+
+.bubble-card[data-closing='true'] {
+  animation: bubble-out 150ms ease-in both;
+}
+
+/* 尾巴：旋转 45° 的小方块，只留两条边描边，视觉上与卡片连成一体。
+   水平位置由 JS 写入 --tail-x（对齐宠物头顶），量不到时退回卡片中点。 */
+.bubble-card::after {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  left: var(--tail-x, 50%);
+  margin-left: -4.5px;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-surface-border);
+  border-bottom: 1px solid var(--color-surface-border);
+  transform: rotate(45deg);
+}
+
+.bubble-window[data-placement='above'] .bubble-card::after {
+  bottom: -5px;
+}
+
+.bubble-window[data-placement='below'] .bubble-card::after {
+  top: -5px;
+  transform: rotate(225deg);
+}
+
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes bubble-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(3px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble-card,
+  .bubble-card[data-closing='true'] {
+    animation: none;
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "approval",
+  "description": "扩展权限审批窗口：只要事件通道与拖动，不放行 shell / 对话框 / 剪贴板",
+  "windows": ["approval"],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-start-dragging"
+  ]
+}

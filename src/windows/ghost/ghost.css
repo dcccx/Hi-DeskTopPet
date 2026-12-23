@@ -1,0 +1,49 @@
+/*
+ * 拖拽预览胶囊
+ *
+ * 窗口 132×40、透明、置顶、点击穿透。这里是「正在搬的东西」的全部视觉：
+ * 一个圆角小方块图标 + 名称。
+ *
+ * 底色刻意用不透明的 `var(--card)`：拖到深色壁纸上时半透明会让文字糊掉，
+ * 而这个小胶囊只在拖拽的 1–2 秒里出现，不需要通透感。
+ */
+.ghost {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  border: 0.5px solid var(--surface-border);
+  background: var(--card);
+  color: var(--surface-foreground);
+  box-shadow: var(--surface-shadow);
+  font-family: var(--font-sans);
+  user-select: none;
+  overflow: hidden;
+}
+
+.ghost-glyph {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: color-mix(in oklab, var(--primary) 18%, transparent);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ghost-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}

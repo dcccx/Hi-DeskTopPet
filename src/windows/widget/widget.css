@@ -1,0 +1,500 @@
+/*
+ * 小工具窗口
+ *
+ * 与坞的尺寸纪律相反：widget 的窗口宽度由后端按能力表定死（时钟 220、系统状态 260），
+ * 只有 `content-height` 类允许高度随内容变。所以这里
+ *   - 外层 `.widget-frame` 留 8px 内边距给投影，本身透明、不设高度；
+ *   - 卡片高度 `auto`，`is-fixed` 时才 `height: 100%`（fixed 类不该量高度，见 tsx 注释）。
+ *
+ * **8px 是「投影的预算」，不是随手写的留白**：窗口是透明的但会在 8px 处被硬裁，
+ * 阴影画出去多少就露出多少直边。所以卡片用的是 `--widget-shadow`（绘制范围 ≤ 8px），
+ * 不是面板那套 40px 模糊的 `--surface-shadow`。两者混用会得到「卡片下面一块方影」。
+ *
+ * **没有标题栏**：常驻一条 head 会在 96px 高的时钟窗口里吃掉三分之一，
+ * 而「时钟」本来就不需要名字。拖动靠整张卡片（`data-tauri-drag-region`），
+ * 移除键 hover 才浮出来 —— 与系统自带的桌面小组件一致。
+ *
+ * 颜色只用语义令牌：写死 rgba 在 paper / sakura 主题下会变成白字白底。
+ */
+.widget-frame {
+  width: 100%;
+  height: auto;
+  padding: 8px;
+  box-sizing: border-box;
+  /* 拖动整张卡片时不要出现文本选中的蓝色高亮 */
+  user-select: none;
+}
+
+/*
+ * fixed 类：窗口高度由后端定死，外壳要铺满，卡片才能跟着铺满
+ *
+ * `.widget-card.is-fixed { height: 100% }` 的百分比是相对 `.widget-frame` 解析的，
+ * 而 frame 默认 `height: auto` —— 百分比高度遇到 auto 父级会退回内容高度，
+ * 结果卡片比窗口矮一截、上边 8px 下边十几 px，看起来像「卡片浮在上面没对齐」。
+ * 这里给外壳一个确定高度，卡片的 100% 才成立。
+ *
+ * content-height 类绝不能加这个类：那会把「量卡片高度」变成「量窗口高度」，
+ * 回报一次就自锁（见 tsx 里 `fixed` 的注释）。
+ */
+.widget-frame.is-fixed {
+  height: 100%;
+}
+
+.widget-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border-radius: var(--radius-xl);
+  border: 0.5px solid var(--surface-border);
+  background: var(--surface);
+  color: var(--surface-foreground);
+  backdrop-filter: blur(var(--surface-blur)) saturate(var(--surface-saturate));
+  /* 专用紧凑投影：窗口只留 8px，用 --surface-shadow 会被裁成直角（见文件头） */
+  box-shadow: var(--widget-shadow);
+  font-family: var(--font-sans);
+  /* 卡片基础字号：子元素用 em / 容器单位的字号都从这里或各自 font-size 乘缩放系数 */
+  font-size: calc(12px * var(--dp-font-scale, 1));
+  overflow: hidden;
+}
+
+/*
+ * fixed 类：卡片铺满外壳（窗口高度由后端定），避免底部露出一截透明
+ *
+ * 前提是外壳也有确定高度 —— 见上方 `.widget-frame.is-fixed`，两个类由 tsx 同时挂。
+ */
+.widget-card.is-fixed {
+  height: 100%;
+}
+
+/*
+ * 拖动提示：只有挂了 `data-tauri-drag-region` 的地方才是「能拖的」
+ *
+ * 锁定后前端直接不挂这个属性，光标自动回到 default —— 用户按住不动时
+ * 至少能从光标形状看出「这里不是拖动区」，不用去翻菜单找原因。
+ * 不用 `.is-locked` 反选：属性在哪儿、光标就在哪儿，一个来源不会对不上。
+ */
+.widget-card[data-tauri-drag-region],
+.widget-dock-host[data-tauri-drag-region] {
+  cursor: grab;
+}
+
+/* 拖动中不要出现文本选择光标（`user-select: none` 挡不住 cursor 变化） */
+.widget-card[data-tauri-drag-region]:active {
+  cursor: grabbing;
+}
+
+/*
+ * 坞：整张胶囊就是卡片，宿主不包 `.widget-card`（否则卡片套卡片）
+ *
+ * 不加 padding —— 坞的窗口尺寸按内容算，多 8px 会在宠物旁边留下一圈
+ * 看得见（透明但挡鼠标）的边。
+ */
+.widget-frame.is-bare {
+  padding: 0;
+  /*
+   * 坞的外壳必须有**确定高度**：列表要靠 `overflow-y: auto` 在内容超出时滚动，
+   * 而滚动的前提是「容器高度被限制住」。外壳 `height: auto` 时整条链都是内容高度，
+   * 列表永远撑满、`scrollHeight === clientHeight`，滚轮/滚动条全都不生效
+   * （实测 30 个条目时坞比屏幕还高，底部图标点不到）。
+   *
+   * 高度回报的口径也随之变了：不再量 `.dock`（那是窗口高），改成
+   * 「固定部分 + 列表内容高」，见 DockBody 里的 `reportHeight`。
+   */
+  height: 100%;
+}
+
+.widget-dock-host {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/*
+ * 坞的定位闪烁
+ *
+ * 用**内阴影**而不是外圈光环：坞窗口只有 56 宽，外侧阴影会被窗口边缘裁掉，
+ * 只剩上下两条边发亮，看起来像渲染错位。
+ */
+.widget-dock-host::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-xl);
+  pointer-events: none;
+  box-shadow: inset 0 0 0 0 transparent;
+}
+
+.widget-dock-host.is-pinged::after {
+  animation: dock-widget-ping 720ms ease-out 1;
+}
+
+@keyframes dock-widget-ping {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 0 transparent;
+  }
+  30% {
+    box-shadow: inset 0 0 0 3px color-mix(in oklab, var(--primary) 80%, transparent);
+  }
+}
+
+/*
+ * 内容不接收指针事件，让点击落到卡片自身 —— 卡片带 `data-tauri-drag-region`，
+ * 于是「按住卡片任意空白处就能拖窗口」。按钮单独放行。
+ *
+ * `.widget-body` 自己撑满卡片内容区（`WidgetFit` 两种模式都要一个有确定尺寸的容器：
+ * scale 测量它算比例，responsive 用它做容器查询）。
+ */
+.widget-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  pointer-events: none;
+}
+
+/* 错误 / 加载提示也居中，不再靠卡片 justify-content 间接居中 */
+.widget-body > .widget-error,
+.widget-body > .widget-hint {
+  margin: 0;
+  text-align: center;
+}
+
+.widget-body button,
+.widget-body input,
+.widget-body textarea,
+.widget-body select,
+.widget-body label {
+  pointer-events: auto;
+}
+
+.widget-body input,
+.widget-body textarea {
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+/* -------------------------------------------------------------------------- */
+/* 内容适配外壳（WidgetFit：scale 等比缩放 / responsive 响应式重排）           */
+/* -------------------------------------------------------------------------- */
+
+.widget-fit {
+  position: absolute;
+  inset: 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* scale：外层是可用区域，canvas 保持设计稿尺寸后整体缩放到里面居中
+ *
+ * 这里不裁溢出：字号被用户放大后，时钟两行内容会比 175×55 的设计稿略高，
+ * 允许它借卡片自身的垂直内边距居中显示（卡片仍有 overflow: hidden 兜底）。 */
+.widget-fit.is-scale {
+  overflow: visible;
+}
+
+.widget-fit-canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  /* 设计稿 canvas 固定像素尺寸，cqw/cqh 以它为基准（缩放前后字号比例不漂） */
+  container-type: size;
+  transform-origin: 50% 50%;
+}
+
+/* responsive：直接以可用区域为容器，组件用 cqw/cqh 适配字号、间距与重排 */
+.widget-fit.is-responsive {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* 移除键：hover / 键盘聚焦时才出现，不给小卡片添常驻装饰 */
+.widget-actions {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  /* 必须压在内容之上：内容区里的按钮（如天气刷新）与关闭键位置接近，不设层级会被抢点击 */
+  z-index: 20;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: auto;
+  transition: opacity 120ms ease-out;
+}
+
+.widget-card:hover .widget-actions,
+.widget-card:focus-within .widget-actions {
+  opacity: 1;
+}
+
+/*
+ * 锁定后小锁**常驻**，不跟着 hover 走
+ *
+ * 「拖不动」需要一眼能看出来的解释，hover 才出现的按钮等于没有解释。
+ * 这里用 visibility 单独藏 ×，而不是给 × 再套一层 opacity —— 父级已经 opacity:1 了，
+ * 子级再写 opacity 会叠乘，看起来像「半透明按钮」。
+ */
+.widget-card.is-locked .widget-actions {
+  opacity: 1;
+}
+
+.widget-card.is-locked .widget-close {
+  visibility: hidden;
+}
+
+.widget-card.is-locked:hover .widget-close,
+.widget-card.is-locked:focus-within .widget-close {
+  visibility: visible;
+}
+
+.widget-close {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 14%, transparent);
+  color: var(--surface-foreground);
+  /* 关闭键的 × 是控件字形不是内容文字：保持固定，放大后仍稳在 18px 圆内 */
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.widget-close:hover {
+  background: color-mix(in oklab, var(--foreground) 26%, transparent);
+}
+
+/*
+ * 锁定标记
+ *
+ * 18px 的圆里放 10px 的 SVG 锁：汉字在这个尺寸下笔画会糊，SVG 的直线和圆弧不会。
+ * 底色用 primary 的实心调，图标用前景色 —— 常驻显示，对比度必须够。
+ */
+.widget-lock {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--primary) 32%, transparent);
+  color: var(--surface-foreground);
+  cursor: pointer;
+}
+
+.widget-lock:hover {
+  background: color-mix(in oklab, var(--primary) 52%, transparent);
+}
+
+.widget-lock:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.widget-close:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/*
+ * 库窗口点「已添加」时的定位反馈
+ *
+ * 用外圈光环而不是缩放：窗口尺寸是后端定死的，transform 放大内容会被窗口边缘裁掉，
+ * 看起来像卡片被切了一块。时长与 tsx 里的 PING_MS 一致，改一处要改两处。
+ */
+@keyframes widget-ping {
+  0%,
+  100% {
+    box-shadow: var(--widget-shadow);
+  }
+  25% {
+    box-shadow:
+      0 0 0 3px color-mix(in oklab, var(--primary) 75%, transparent),
+      var(--widget-shadow);
+  }
+  65% {
+    box-shadow:
+      0 0 0 3px color-mix(in oklab, var(--primary) 25%, transparent),
+      var(--widget-shadow);
+  }
+}
+
+.widget-card.is-pinged {
+  animation: widget-ping 720ms ease-out 1;
+}
+
+.widget-hint {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: calc(11px * var(--dp-font-scale, 1));
+  line-height: 1.5;
+}
+
+.widget-error {
+  margin: 0;
+  color: var(--destructive, #e5484d);
+  font-size: calc(11px * var(--dp-font-scale, 1));
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .widget-actions {
+    transition: none;
+  }
+  .widget-card.is-pinged {
+    animation: none;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* 扩展小工具（.petwidget 的 fields / text 两种视图）                           */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * 布局只用 flex + 相对字号：扩展窗口的尺寸完全由包里的 `size` 决定
+ * （120×60 到 800×600 都可能），任何写死的像素高度都会在小窗口里溢出。
+ */
+.ext {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* 显式撑满内容区：`min-width: 0` 留给长数值省略号，宽度靠 100% 确定 */
+  width: 100%;
+  min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.ext-title {
+  margin: 0;
+  font-size: calc(11px * var(--dp-font-scale, 1));
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in oklab, var(--surface-foreground) 58%, transparent);
+}
+
+.ext-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.ext-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ext-label {
+  flex: none;
+  font-size: calc(11px * var(--dp-font-scale, 1));
+  line-height: 1.4;
+  color: color-mix(in oklab, var(--surface-foreground) 58%, transparent);
+}
+
+.ext-value {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+  font-size: calc(13px * var(--dp-font-scale, 1));
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ext-value.is-right {
+  text-align: right;
+}
+
+.ext-text {
+  margin: 0;
+  font-size: calc(12px * var(--dp-font-scale, 1));
+  line-height: 1.5;
+  overflow: hidden;
+  /* 长文本按行数截断：窗口高度是包定的，溢出的部分看不到，不如显式省略 */
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+}
+
+/* 取数失败时的角标：贴在右下，不占布局，也不遮挡数值 */
+.ext-stale {
+  position: absolute;
+  right: 0;
+  bottom: -2px;
+  font-size: calc(9px * var(--dp-font-scale, 1));
+  line-height: 1;
+  padding: 1px 3px;
+  border-radius: var(--radius-sm);
+  color: color-mix(in oklab, var(--surface-foreground) 70%, transparent);
+  background: color-mix(in oklab, var(--surface-foreground) 10%, transparent);
+}
+
+/* -------------------------------------------------------------------------- */
+/* 响应式扩展内容（manifest `"fit": "responsive"`）                            */
+/* -------------------------------------------------------------------------- */
+
+/*
+ * 容器查询单位以 `.widget-fit.is-responsive` 的内容区为基准（默认 240×104 窗口
+ * 对应内容区约 195×63）：基线尺寸与原来的固定 px 基本对齐，拉大/缩小时字号在
+ * 上下限之间变化、间距跟着收紧，窄而高时不至于把最后一行挤出卡片。
+ */
+.widget-fit.is-responsive .ext {
+  gap: clamp(2px, 6cqh, 10px);
+}
+
+.widget-fit.is-responsive .ext-title {
+  font-size: calc(clamp(10px, min(17cqh, 5.7cqw), 20px) * var(--dp-font-scale, 1));
+}
+
+.widget-fit.is-responsive .ext-fields {
+  gap: clamp(2px, 5cqh, 9px);
+}
+
+.widget-fit.is-responsive .ext-row {
+  gap: clamp(4px, 3cqw, 14px);
+}
+
+.widget-fit.is-responsive .ext-label {
+  font-size: calc(clamp(10px, min(17cqh, 5.7cqw), 20px) * var(--dp-font-scale, 1));
+  line-height: 1.25;
+}
+
+.widget-fit.is-responsive .ext-value {
+  font-size: calc(clamp(11px, min(20cqh, 6.7cqw), 24px) * var(--dp-font-scale, 1));
+  line-height: 1.25;
+}
+
+.widget-fit.is-responsive .ext-text {
+  font-size: calc(clamp(11px, min(19.5cqh, 6.4cqw), 22px) * var(--dp-font-scale, 1));
+  line-height: 1.4;
+}

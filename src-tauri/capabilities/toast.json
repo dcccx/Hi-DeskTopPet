@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "toast",
+  "description": "全局吐司窗口：只读展示（整窗点击穿透），只需要跟随主题的事件通道",
+  "windows": ["toast"],
+  "permissions": ["core:event:default"]
+}

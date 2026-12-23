@@ -1,0 +1,15 @@
+/*
+ * 全局样式入口
+ *
+ * 顺序不能变：
+ *   tailwindcss → tokens（主题包） → base（重置与窗口外壳）
+ *
+ * 关键约束（R1 白边风险，已实测）：
+ *   html / body 必须 background: transparent —— WebView2 透明窗口下，
+ *   任何非 transparent 的底色都会在画布边缘露出 1px 白边/黑边。
+ *   「有底色的窗口」由各自的 .window-solid / .window-surface 根容器负责。
+ */
+
+@import 'tailwindcss';
+@import './tokens.css';
+@import './base.css';

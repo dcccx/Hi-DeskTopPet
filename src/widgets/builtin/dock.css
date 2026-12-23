@@ -1,0 +1,560 @@
+/*
+ * 快捷通道坞
+ *
+ * 尺寸纪律：坞窗口宽度就是 56（见 windows.rs 的 DOCK_WIDTH），所以这里任何横向
+ * 溢出都会被窗口直接裁掉 —— 所有元素都按 40px 内容宽排版，不做横向弹性。
+ * 高度反过来：**由内容决定**，DockWindow 用 ResizeObserver 量出真实高度报给
+ * `dockFit`。早先是自己按常量累加，CSS 一改就跟内容对不上（空态多留白、满态被切），
+ * 量真值之后就没有这类漂移了。
+ *
+ * 颜色纪律：只准用语义令牌。这里的半透明底色一律用 `color-mix(foreground N%, transparent)`
+ * 派生 —— 写死 rgba(255,255,255,…) 在 paper / sakura 这类浅色主题下会变成白字白底。
+ */
+.dock {
+  position: relative;
+  width: 100%;
+  /*
+   * 高度铺满窗口（外壳 `is-bare` 给了 100% 的确定高度）。
+   *
+   * 不能再写 `auto` 了：坞现在允许「内容超出 → 内部滚动」，而滚动的容器必须有
+   * 被限制的高度。窗口该多高由 DockBody 的 `reportHeight` 算（固定部分 + 内容高），
+   * 不由 CSS 撑。
+   */
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--radius-xl);
+  background: var(--bg-glass);
+  border: 0.5px solid var(--border-inverse);
+  backdrop-filter: blur(24px) saturate(140%);
+  /*
+   * **坞不画外投影**（2026-12-14 修正）
+   *
+   * 坞的窗口尺寸就是坞的尺寸（`.widget-frame.is-bare` 把 padding 清成 0），
+   * 任何画到元素外的阴影都落在窗口之外 —— 绝大多数时候被整个裁掉，看不见；
+   * 但只要窗口比内容高几个像素（`widget_fit` 的 min_h 下限），阴影就会从底部
+   * 那几像素里露出来，被窗口边缘切成一条**直角灰带**（浅色主题下实测 218 灰）。
+   *
+   * 所以坞的立体感交给边框 + 半透明底色，不用 box-shadow。
+   * 想给坞加投影，必须先给窗口留 padding —— 那会把 56 宽撑到 72，贴宠物的间距就变了。
+   */
+  box-shadow: none;
+  box-sizing: border-box;
+  overflow: hidden;
+  user-select: none;
+}
+
+/*
+ * 拖动把手
+ *
+ * 坞几乎全是按钮，找不到一块干净的空白去拖窗口（M6 第 3 步坞变成独立 widget 后，
+ * 用户必须能自己挪它）。8px 的一条细边是代价最小的方案：默认几乎看不见，
+ * hover 时才显出一条短线。
+ */
+.dock-grip {
+  flex: none;
+  width: 100%;
+  height: 8px;
+  display: grid;
+  place-items: center;
+}
+
+/* 只有挂了拖动区才是「能拖的」：锁定后属性消失，光标自动回到箭头 */
+.dock[data-tauri-drag-region],
+.dock-grip[data-tauri-drag-region] {
+  cursor: grab;
+}
+
+.dock-grip span {
+  display: block;
+  width: 18px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--color-muted-foreground);
+  opacity: 0.22;
+  transition: opacity 120ms ease-out;
+}
+
+.dock:hover .dock-grip span {
+  opacity: 0.5;
+}
+
+/*
+ * 组条：`‹ 组名 ›`
+ *
+ * 原来只有 5px 的小圆点，用户看不出「这里能翻组」，也不知道当前是哪组。
+ * 组名本身是按钮（点它开组管理：重命名 / 删除），左右箭头负责翻页。
+ * 单列时整条只有 44px 可用，所以字号压到 9px、箭头各 10px —— 两字组名刚好放得下。
+ */
+.dock-groups {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  width: 100%;
+  height: 14px;
+  flex: none;
+}
+
+.dock-nav {
+  flex: none;
+  width: 8px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dock-nav:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--color-foreground) 12%, transparent);
+  color: var(--color-foreground);
+}
+
+.dock-nav:disabled {
+  opacity: 0.22;
+  cursor: default;
+}
+
+.dock-group-name {
+  flex: 1;
+  min-width: 0;
+  height: 14px;
+  padding: 0 1px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font-size: calc(9px * var(--dp-font-scale, 1));
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.dock-group-name:hover {
+  background: color-mix(in oklab, var(--color-foreground) 12%, transparent);
+  color: var(--color-foreground);
+}
+
+/*
+ * 图标网格
+ *
+ * 列数由 `--dock-cols`（1–按工作区宽算出的上限，最多 64）决定，列宽固定 40px ——
+ * 窗口宽度是后端按同一套公式算出来的（`widgets::dock_width`），这里不参与「撑开窗口」，
+ * 只负责摆放。拖宽时前端会把这个变量改成预览列数，松手落定后才真正改窗口。
+ */
+.dock-items {
+  display: grid;
+  grid-template-columns: repeat(var(--dock-cols, 1), 40px);
+  gap: 8px;
+  justify-content: center;
+  align-content: start;
+  width: 100%;
+  /* 撑满剩余高度（超出的部分滚），`min-height: 0` 是 flex 子项能收缩的前提 */
+  flex: 1 1 auto;
+  min-height: 0;
+  /* 图标多到超过工作区高度时后端会夹住窗口，这里兜底让列表能滚 */
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.dock-items::-webkit-scrollbar {
+  display: none;
+}
+
+/* 图标 + 编辑态删除按钮的定位容器：删除按钮不能嵌在 item 的 button 里 */
+.dock-item-wrap {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+/* 「显示名称」：图标下多一行字，容器从固定 40px 改成竖向自适应 */
+.dock-named .dock-item-wrap {
+  width: auto;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.dock-named .dock-item {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.dock-name {
+  display: block;
+  max-width: 100%;
+  font-size: calc(9px * var(--dp-font-scale, 1));
+  line-height: 1.15;
+  color: var(--color-muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* 名字只是标签：点它应该落到图标上，而不是吞掉点击 */
+  pointer-events: none;
+}
+
+.dock-item {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--color-foreground) 8%, transparent);
+  border: 0.5px solid var(--border-inverse);
+  color: var(--color-foreground);
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    transform 120ms ease-out,
+    background 120ms ease-out;
+}
+
+.dock-item:hover {
+  transform: scale(1.08);
+  background: color-mix(in oklab, var(--color-foreground) 16%, transparent);
+}
+
+.dock-item:active {
+  transform: scale(0.96);
+}
+
+/* 编辑态：轻微摇摆 + 虚线框，告诉用户「现在可以拖」 */
+.dock-item-editing {
+  animation: dock-wobble 520ms ease-in-out infinite;
+  border-style: dashed;
+  cursor: grab;
+}
+
+.dock-item-dragging {
+  opacity: 0.4;
+  animation: none;
+}
+
+/*
+ * 编辑态下的选中
+ *
+ * 编辑态的点击语义是「选中」（再点取消），改这一项要双击或走右键菜单 ——
+ * 一次点击不该同时是「打开」「选中」「弹表单」三件事。
+ * 选中态用主色描边而不是填充：填充会把系统图标的颜色吃掉。
+ */
+.dock-item-selected {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+  background: color-mix(in oklab, var(--color-primary) 20%, transparent);
+}
+
+/* 隐藏项：编辑态才列出来（否则「隐藏此项」会变成单向门），所以要一眼看出它不显示 */
+.dock-item-hidden {
+  opacity: 0.38;
+  border-style: dotted;
+}
+
+@keyframes dock-wobble {
+  0%,
+  100% {
+    transform: rotate(-1.4deg);
+  }
+  50% {
+    transform: rotate(1.4deg);
+  }
+}
+
+.dock-glyph {
+  pointer-events: none;
+}
+
+/* 系统图标：40px 的格子里按 28px 展示，留出与首字母块一致的呼吸感。
+   `contain` 保证长宽比不被迫改变（有些老图标是 32×16 的） */
+.dock-glyph-img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  pointer-events: none;
+  /* 图标自带边缘时，hover 放大会露出锯齿；这里只做平滑缩放 */
+  image-rendering: auto;
+}
+
+.dock-remove {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-destructive);
+  color: var(--color-destructive-foreground);
+  font-size: 11px;
+  line-height: 13px;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* 空态要跨满整行：单列时它正好 40px，多列时留在左列会显得整块歪 */
+.dock-empty {
+  grid-column: 1 / -1;
+  width: auto;
+  padding: 4px 0;
+  font-size: calc(10px * var(--dp-font-scale, 1));
+  line-height: 1.3;
+  text-align: center;
+  color: var(--color-muted-foreground);
+}
+
+.dock-toolbar {
+  display: flex;
+  gap: 4px;
+  flex: none;
+  margin-top: auto;
+}
+
+.dock-tool {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  border: 0.5px solid var(--border-inverse);
+  background: transparent;
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dock-tool:hover {
+  background: color-mix(in oklab, var(--color-foreground) 12%, transparent);
+  color: var(--color-foreground);
+}
+
+.dock-error {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  padding: 3px 4px;
+  font-size: calc(9px * var(--dp-font-scale, 1));
+  line-height: 1.25;
+  border-radius: var(--radius-sm);
+  background: var(--color-destructive);
+  color: var(--color-destructive-foreground);
+  /* 提示只负责显示，不该接住本该落到工具栏上的点击 */
+  pointer-events: none;
+}
+
+/*
+ * 吐司（删除后 5 秒内可撤销）
+ *
+ * 用 `position: absolute` 覆盖在坞底部：坞的高度是由内容量出来的，把吐司塞进
+ * 正常流会让窗口在删除的瞬间长高、位置抖一下。它就活 5 秒，盖住工具栏可以接受。
+ * 配色用 foreground / background 反转 —— 这样四个主题下都是「深底浅字」，
+ * 不依赖任何写死的颜色。
+ */
+.dock-toast {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 3px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px 4px;
+  border-radius: var(--radius-sm);
+  background: var(--color-foreground);
+  color: var(--color-background);
+  font-size: calc(9px * var(--dp-font-scale, 1));
+  line-height: 1.3;
+}
+
+/* 吐司盖在底部时把工具栏藏起来：两层文字叠在一起像「没清干净的残影」 */
+.dock:has(.dock-toast) .dock-toolbar {
+  visibility: hidden;
+}
+
+.dock-toast-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/*
+ * 撤销按钮做成**整行**：坞只有 56 宽时，原来那种「两个字大小」的胶囊
+ * 实测 14px 宽、9px 高，鼠标很难一次点中（自动化测了三次才命中一次）。
+ * 反正吐司就 5 秒，把整行都变成按钮比让它看起来像个标签更合适。
+ */
+.dock-toast-undo {
+  align-self: stretch;
+  padding: 2px 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--color-background) 26%, transparent);
+  color: inherit;
+  font-size: calc(10px * var(--dp-font-scale, 1));
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.dock-toast-undo:hover {
+  background: color-mix(in oklab, var(--color-background) 40%, transparent);
+}
+
+/*
+ * 拖宽把手
+ *
+ * 坞不能开 `resizable`（Tauri 只有布尔，会让四条边都成缩放热区，顶边压住拖动把手，
+ * §17.2）。改成自己画一段把手：按住后按 `screenX` 算宽度，经 IPC 让后端 `set_size`。
+ *
+ * 列数不再封顶 4：宽度上限由后端按工作区宽 × 90% 夹住，网格列数跟着预览列数走。
+ * 把手常驻一条低透明度短线（之前 hover 才出现，用户以为坞不能调大小），
+ * 10px 的命中区比 7px 好抓；hover / 拖动时加深。
+ */
+.dock-resizer {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 10px;
+  height: 36px;
+  transform: translateY(-50%);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.dock-resizer::after {
+  content: '';
+  position: absolute;
+  inset: 8px 3px;
+  border-radius: 999px;
+  background: var(--color-muted-foreground);
+  opacity: 0.32;
+  transition: opacity 120ms ease-out;
+}
+
+.dock-resizer:hover::after {
+  opacity: 0.72;
+}
+
+.dock-resizer:active::after {
+  opacity: 0.9;
+}
+
+/* 坞窗口 overflow:hidden，全局 focus ring 的 2px offset 会被胶囊裁掉；
+   这里改成内描边，键盘用户仍能看见焦点。 */
+.dock-item:focus-visible,
+.dock-nav:focus-visible,
+.dock-group-name:focus-visible,
+.dock-tool:focus-visible,
+.dock-toast-undo:focus-visible,
+.dock-remove:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 0;
+}
+
+/*
+ * 横向模式（config.orientation = "horizontal"）
+ *
+ * 坞从「竖排多列」变成一条横向胶囊：把手 / 组条 / 工具栏收成左右两侧的窄列，
+ * 图标单行横排，窗口宽度由 DockBody 按可见图标数报给后端（不再是 列数×48）。
+ */
+.dock-horizontal {
+  flex-direction: row;
+  align-items: stretch;
+  gap: 4px;
+  padding: 6px;
+}
+
+.dock-horizontal .dock-grip {
+  width: 8px;
+  height: auto;
+  flex: none;
+  align-self: stretch;
+}
+
+.dock-horizontal .dock-grip span {
+  width: 2px;
+  height: 18px;
+}
+
+.dock-horizontal .dock-groups {
+  width: 14px;
+  height: auto;
+  flex: none;
+  flex-direction: column;
+  justify-content: center;
+  align-self: stretch;
+}
+
+.dock-horizontal .dock-group-name {
+  flex: none;
+  width: 14px;
+  height: auto;
+  max-height: 100%;
+  line-height: 1.1;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+.dock-horizontal .dock-nav {
+  width: 14px;
+  height: 12px;
+}
+
+.dock-horizontal .dock-items {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.dock-horizontal .dock-items::-webkit-scrollbar {
+  display: none;
+}
+
+.dock-horizontal .dock-item-wrap {
+  flex: none;
+}
+
+.dock-horizontal .dock-toolbar {
+  flex-direction: column;
+  margin-top: 0;
+  align-self: center;
+  flex: none;
+}
+
+.dock-horizontal .dock-empty {
+  padding: 8px 10px;
+  white-space: nowrap;
+}
+
+.dock-horizontal .dock-toast {
+  left: 24px;
+  right: 24px;
+  bottom: 3px;
+}

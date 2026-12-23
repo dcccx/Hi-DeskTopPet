@@ -1,0 +1,24 @@
+/* 聊天窗：根容器用全局 .window-surface，这里只放光标动画与少量滚动细节 */
+
+/* 宠物头顶气泡形态（A1）：窗口本身就是 340 宽的小气泡卡片 */
+.chat-bubble {
+  border-radius: 18px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+}
+
+.chat-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  border-radius: 1px;
+  background: var(--color-primary);
+  animation: chat-caret-blink 1s steps(2, start) infinite;
+}
+
+@keyframes chat-caret-blink {
+  to {
+    visibility: hidden;
+  }
+}

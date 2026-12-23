@@ -1,0 +1,78 @@
+[package]
+name = "hi-desktop-pet"
+version = "1.0.0"
+description = "A desktop companion application"
+authors = ["Youxia Xia"]
+license = "MIT"
+repository = ""
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "hi_desktop_pet_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# protocol-asset: 皮肤素材需要通过 asset: 协议加载（Live2D moc3 / Spine atlas 等）
+tauri = { version = "2", features = ["tray-icon", "image-png", "protocol-asset"] }
+# tauri-utils: WebviewUrl 类型在此 crate 中（tauri 未重新导出）
+tauri-utils = "2"
+tauri-plugin-shell = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-autostart = "2"
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-notification = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# 人格文件 persona.yaml 的读写（内置人格与用户自定义人格）
+serde_yaml = "0.9"
+rusqlite = { version = "0.32", features = ["bundled"] }
+thiserror = "2"
+flate2 = "1"
+crc32fast = "1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+webpki-roots = "1"
+log = "0.4"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-single-instance = "2"
+tauri-plugin-global-shortcut = "2"
+
+# 快捷通道图标：从 exe / 文件 / 目录取系统图标（SHGetFileInfoW）
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Gdi",
+  "Win32_Storage_FileSystem",
+  # 解析 .lnk 快捷方式的真实目标（图标直接取目标程序的，而不是 lnk 通用图标）
+  "Win32_System_Com",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Performance",
+  "Win32_System_Power",
+  # DPAPI 加密保存 API Key（secret.rs）
+  "Win32_Security_Cryptography",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  # 拖拽落地（M6 §6）：GetCursorPos / GetAsyncKeyState
+  "Win32_UI_WindowsAndMessaging",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+# 图标落盘用 PNG：png 已在 tauri 的依赖树里（image-png），直接引用不额外拉新 crate
+png = "0.18"
+
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

@@ -1,0 +1,24 @@
+{
+  "name": "create-pet-extension",
+  "version": "1.0.0",
+  "description": "Scaffold a Hi-DesktopPet extension (script widget / behavior / declarative widget) with a valid ext.json.",
+  "license": "MIT",
+  "author": "Youxia Xia",
+  "type": "module",
+  "bin": {
+    "create-pet-extension": "bin.js"
+  },
+  "files": [
+    "bin.js",
+    "templates"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "hi-desktop-pet",
+    "petpack",
+    "extension",
+    "scaffold"
+  ]
+}

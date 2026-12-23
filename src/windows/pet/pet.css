@@ -1,0 +1,96 @@
+/*
+ * 宠物窗口
+ *
+ * 关键约束（R1 白边已实测）：
+ *   不设背景色、不设圆角裁剪 —— 透明窗口下任何底色都会露边。
+ *   窗口尺寸由后端收紧到角色包围盒来实现「只有角色能点」。
+ */
+
+.pet-window {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  cursor: grab;
+}
+
+.pet-window:active {
+  cursor: grabbing;
+}
+
+/*
+ * 画布宿主
+ *
+ * canvas 由脚本按皮肤类型创建后挂进来（Live2D 要 WebGL，其余用 2D），
+ * 所以这层只负责占满窗口。**不设背景色**：透明窗口下任何底色都会露边。
+ */
+.pet-canvas-host {
+  position: absolute;
+  inset: 0;
+}
+
+.pet-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+/*
+ * 状态提示
+ * 只在加载失败 / 没有皮肤时出现，用主题的表面令牌保证在任何壁纸上都可读
+ */
+.pet-notice {
+  position: absolute;
+  inset: auto 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-surface-border);
+  background: var(--color-surface);
+  backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: var(--surface-shadow);
+  color: var(--color-surface-foreground);
+  /* 提示内容可选中，方便复制错误信息去搜索 */
+  user-select: text;
+  cursor: default;
+}
+
+.pet-notice-title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pet-notice-body {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-muted-foreground);
+  /* 长路径要能换行，不能撑破窗口 */
+  overflow-wrap: anywhere;
+}
+
+.pet-notice-hint {
+  font-size: 10px;
+  color: var(--color-muted-foreground);
+}
+
+/* 调试 HUD：仅 ?debug 时渲染 */
+.pet-hud {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  max-width: calc(100% - 12px);
+  padding: 3px 7px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
+  border: 1px solid var(--color-surface-border);
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--color-surface-foreground);
+  pointer-events: none;
+}

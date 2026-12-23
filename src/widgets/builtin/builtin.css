@@ -1,0 +1,588 @@
+/*
+ * 内置小工具的内容样式
+ *
+ * 类名前缀 `bw-`（builtin widget），与外壳的 `.widget-*` 分开：
+ * 外壳负责卡片、圆角、拖拽区，这里只管「卡片里面长什么样」。
+ *
+ * **尺寸单位用容器查询（cqw / cqh）**，容器是 `WidgetFit` 提供的内容区：
+ * - 时钟走 `scale`：canvas 固定 175×55，字号按这份基准算出来后再整体 transform 缩放；
+ * - 系统状态走 `responsive`：容器就是真实窗口内容区，字号/间距/列宽在上下限之间伸缩。
+ * 这样同一套 CSS 在两种适配模式下都成立，不会出现 `vw` 跟着窗口变、和缩放叠乘的问题。
+ */
+/*
+ * 时钟：时间一行、开关一行
+ *
+ * 为什么开关不跟时间并排：`12h + 显示秒` 时 "3:50:16 PM" 有 11 个字符，
+ * 30px 字宽下就吃掉 200px，220 宽的窗口里两个胶囊会被挤到溢出裁掉（实测）。
+ * 上下两行最稳：时间独占整行居中，开关在下面对齐。
+ */
+.bw-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 3.6cqh, 14px);
+  width: 100%;
+}
+
+.bw-clock-line {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+
+.bw-clock-time {
+  /* 基准 canvas 175×55 下 = 24.15px（原 220 宽窗口的 11vw）；放大后随容器/缩放变 */
+  font-size: calc(clamp(16px, min(13.8cqw, 44cqh), 64px) * var(--dp-font-scale, 1));
+  font-weight: 300;
+  letter-spacing: 0.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.bw-clock-controls {
+  display: flex;
+  gap: clamp(2px, 2.9cqw, 12px);
+  justify-content: center;
+}
+
+.bw-chip {
+  padding: clamp(1px, 1.8cqh, 4px) clamp(4px, 3.4cqw, 12px);
+  font-family: inherit;
+  font-size: calc(clamp(10px, min(5.7cqw, 18.2cqh), 18px) * var(--dp-font-scale, 1));
+  line-height: 1.5;
+  border-radius: 999px;
+  border: 0.5px solid var(--surface-border);
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition:
+    background 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.bw-chip:hover {
+  background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  color: var(--surface-foreground);
+}
+
+.bw-chip.is-on {
+  background: var(--primary);
+  border-color: transparent;
+  color: var(--primary-foreground);
+}
+
+.bw-chip:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 0;
+}
+
+/*
+ * 系统状态：标签 / 进度条 / 数值三列。数值用等宽数字，刷新时不会左右跳。
+ *
+ * 响应式基准（内容区 215×91）：字号约 10.5、行距 7、数值列 118、标签列 28；
+ * 窗口拉宽时进度条吃剩余空间、数值列按比例加宽；拉高时行距与字号在上下限内增大。
+ */
+.bw-meters {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 7.7cqh, 14px);
+  width: 100%;
+  height: 100%;
+  justify-content: space-evenly;
+}
+
+.bw-meter-row {
+  display: grid;
+  /*
+   * 数值列有上下限而不是固定 118px：窗口窄时不把进度条挤没，拉宽时跟着变宽；
+   * 各行的列宽按同一个容器单位算，所以进度条仍然一样长。
+   *
+   * 标签与数值列用 max-content 兜底：字体被用户放大后，列宽必须跟着文字长，
+   * 否则「电池 ⚡」会压到进度条上、内存数值会被省略号截掉。数值列同时保留
+   * 原来的首选宽度（100% 时与旧版一致），进度条只吃掉剩下的空间。
+   */
+  grid-template-columns:
+    minmax(28px, max-content)
+    minmax(8px, 1fr)
+    minmax(clamp(86px, 54.9cqw, 190px), max-content);
+  align-items: center;
+  gap: clamp(4px, 3.3cqw, 14px);
+  font-size: calc(clamp(10px, min(4.9cqw, 11.5cqh), 18px) * var(--dp-font-scale, 1));
+  line-height: 1.35;
+}
+
+.bw-meter-label {
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.bw-meter {
+  height: clamp(3px, 4.4cqh, 8px);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 12%, transparent);
+  overflow: hidden;
+}
+
+.bw-meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 360ms ease-out;
+}
+
+.bw-meter-value {
+  color: color-mix(in oklab, var(--foreground) 82%, transparent);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bw-note {
+  margin: 0;
+  font-size: calc(clamp(10px, 4.9cqw, 14px) * var(--dp-font-scale, 1));
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+
+.bw-error {
+  margin: 0;
+  font-size: calc(10px * var(--dp-font-scale, 1));
+  line-height: 1.4;
+  color: var(--destructive);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bw-meter-fill {
+    transition: none;
+  }
+}
+
+/* 磁盘状态：每行一个磁盘（盘符 + 卷标 / 进度条 / 已用 / 总量） */
+.bw-disks {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 5.5cqh, 10px);
+  width: 100%;
+  height: 100%;
+  justify-content: space-evenly;
+  overflow: hidden;
+}
+
+.bw-disk-row {
+  display: grid;
+  grid-template-columns:
+    clamp(54px, 27cqw, 110px)
+    minmax(8px, 1fr)
+    minmax(clamp(96px, 48cqw, 180px), max-content);
+  align-items: center;
+  gap: clamp(4px, 3.3cqw, 12px);
+  font-size: calc(clamp(9px, min(4.6cqw, 10.5cqh), 16px) * var(--dp-font-scale, 1));
+  line-height: 1.3;
+}
+
+.bw-disk-name {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.bw-disk-drive {
+  color: var(--foreground);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.bw-disk-meta {
+  color: var(--muted-foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 天气 */
+.bw-weather {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(4px, 5cqh, 10px);
+  width: 100%;
+  height: 100%;
+  font-size: calc(clamp(10px, min(4.8cqw, 9cqh), 16px) * var(--dp-font-scale, 1));
+  color: var(--foreground);
+}
+
+.bw-weather-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bw-weather-city {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bw-weather-region {
+  color: var(--muted-foreground);
+  font-size: 0.78em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bw-weather-edit {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1;
+}
+
+.bw-weather-input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  padding: 2px 6px;
+  outline: none;
+}
+
+.bw-weather-main {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(6px, 4cqw, 14px);
+  min-width: 0;
+}
+
+.bw-weather-temp {
+  font-size: calc(clamp(22px, min(15cqw, 30cqh), 64px) * var(--dp-font-scale, 1));
+  font-weight: 600;
+  line-height: 1;
+}
+
+.bw-weather-desc {
+  font-size: 1.05em;
+  color: var(--foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bw-weather-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 0.88em;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.bw-weather-error {
+  color: var(--destructive);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+
+/* 待办 */
+.bw-todo {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 4cqh, 8px);
+  width: 100%;
+  height: 100%;
+  font-size: calc(clamp(10px, min(4.6cqw, 8.8cqh), 15px) * var(--dp-font-scale, 1));
+  color: var(--foreground);
+}
+
+.bw-todo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted-foreground);
+  font-size: 0.86em;
+}
+
+.bw-todo-list {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: clamp(2px, 2.2cqh, 5px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.bw-todo-item {
+  display: flex;
+  align-items: center;
+  gap: clamp(4px, 3cqw, 8px);
+  min-height: 0;
+}
+
+.bw-todo-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 1.15em;
+  height: 1.15em;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--primary-foreground);
+  font-size: 0.85em;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.bw-todo-check.is-on {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.bw-todo-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bw-todo-item.is-done .bw-todo-text {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+.bw-todo-del {
+  flex: 0 0 auto;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 1.05em;
+  line-height: 1;
+}
+
+.bw-todo-del:hover {
+  color: var(--destructive);
+}
+
+.bw-todo-add {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.bw-todo-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--secondary) 55%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  padding: 3px 7px;
+  outline: none;
+}
+
+.bw-todo-input:focus {
+  border-color: color-mix(in oklab, var(--primary) 60%, transparent);
+}
+
+/* 番茄钟 */
+.bw-pomo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: clamp(3px, 3cqh, 8px);
+  width: 100%;
+  height: 100%;
+  color: var(--foreground);
+}
+
+.bw-pomo-head,
+.bw-pomo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.bw-pomo-time {
+  font-size: calc(clamp(24px, min(16cqw, 32cqh), 64px) * var(--dp-font-scale, 1));
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.bw-pomo.is-break .bw-pomo-time {
+  color: var(--success, #16a34a);
+}
+
+/* 天气动态图标 */
+.bw-wi {
+  flex: 0 0 auto;
+  width: clamp(34px, 20cqw, 58px);
+  height: clamp(34px, 20cqw, 58px);
+  overflow: visible;
+}
+
+.bw-wi-sun {
+  transform-origin: 32px 32px;
+  animation: bw-wi-spin 16s linear infinite;
+}
+
+.bw-wi-cloud {
+  animation: bw-wi-float 4.5s ease-in-out infinite;
+}
+
+.bw-wi-moon {
+  animation: bw-wi-float 5.5s ease-in-out infinite;
+}
+
+.bw-wi-star {
+  animation: bw-wi-twinkle 2.2s ease-in-out infinite;
+}
+
+.bw-wi-drop {
+  animation: bw-wi-fall 1.1s linear infinite;
+}
+
+.bw-wi-snow {
+  animation: bw-wi-snowfall 3.2s ease-in-out infinite;
+}
+
+.bw-wi-bolt {
+  animation: bw-wi-flash 2.6s ease-in-out infinite;
+}
+
+.bw-wi-fog {
+  animation: bw-wi-fade 3.5s ease-in-out infinite;
+}
+
+.bw-wi-delay {
+  animation-delay: 0.45s;
+}
+
+.bw-wi-delay2 {
+  animation-delay: 0.9s;
+}
+
+@keyframes bw-wi-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bw-wi-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.2px);
+  }
+}
+
+@keyframes bw-wi-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes bw-wi-fall {
+  0% {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+
+@keyframes bw-wi-snowfall {
+  0% {
+    transform: translate(0, -4px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-2px, 6px);
+    opacity: 0;
+  }
+}
+
+@keyframes bw-wi-flash {
+  0%,
+  45%,
+  100% {
+    opacity: 0.75;
+  }
+  50%,
+  60% {
+    opacity: 1;
+    filter: drop-shadow(0 0 3px rgba(250, 204, 21, 0.8));
+  }
+  55% {
+    opacity: 0.4;
+  }
+}
+
+@keyframes bw-wi-fade {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateX(-1px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bw-wi-sun,
+  .bw-wi-cloud,
+  .bw-wi-moon,
+  .bw-wi-star,
+  .bw-wi-drop,
+  .bw-wi-snow,
+  .bw-wi-bolt,
+  .bw-wi-fog {
+    animation: none;
+  }
+}
